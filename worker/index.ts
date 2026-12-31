@@ -1,18 +1,13 @@
+import { client, key, Failure, type Client } from "./zotero.ts";
 import { add, input } from "./add.ts";
 import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import {
-  client,
-  fixture,
-  key,
-  query,
-  search,
-  get,
-  Failure,
-  type Client,
-} from "./read.ts";
+import { fixture, query, search, get } from "./read.ts";
 export default {
-  async fetch(req: Request, env: { ZOTERO_API_KEY?: string }) {
+  async fetch(
+    req: Request,
+    env: { ZOTERO_API_KEY?: string },
+  ): Promise<Response> {
     const path = new URL(req.url).pathname;
     if (path === "/" && req.method === "GET")
       return new Response(

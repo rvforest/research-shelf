@@ -52,7 +52,7 @@ npm ci
 npm run check
 ```
 
-The checks run unit tests, type-check the Worker, build and validate the ES module, then exercise MCP discovery and tool calls against fixtures and mocked APIs. No credentials are required. The entry point is `dist/server/index.js`.
+The checks verify formatting, run unit tests, type-check the Worker and tests, build and validate the ES module, then exercise MCP discovery and tool calls against fixtures and mocked APIs. No credentials are required. The entry point is `dist/server/index.js`.
 
 ## Private deployment on ChatGPT Sites
 
@@ -74,7 +74,7 @@ The tool surface excludes updates and deletes. A write-enabled key has broader p
 
 ## Implementation
 
-[Zotero Web API v3](https://www.zotero.org/support/dev/web_api/v3/start) requests and read operations live in `worker/read.ts`. Identifier resolution and duplicate checks live in `worker/add.ts`. The Worker entry point registers tools with the [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk).
+[Zotero Web API v3](https://www.zotero.org/support/dev/web_api/v3/start) requests and response validation live in `worker/zotero.ts`. The read tools live in `worker/read.ts`. Imports in `worker/add.ts` use `worker/identifiers.ts` for matching and `worker/metadata.ts` for provider lookups. The Worker entry point registers tools with the [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk).
 
 Research Shelf implements its own Zotero client. The [architecture decision records](docs/adr/README.md) explain the design and its trade-offs.
 

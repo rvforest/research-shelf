@@ -6,10 +6,11 @@
     "build": "bash scripts/build.sh",
     "validate": "node scripts/validate-artifact.mjs",
     "test": "node --test test/*.ts",
-    "check": "npm test && npm run typecheck && npm run build && npm run validate && node scripts/check.mjs",
-    "typecheck": "tsc --noEmit --allowImportingTsExtensions --target es2022 --module nodenext --strict --skipLibCheck worker/*.ts",
+    "check": "npm run format:check && npm test && npm run typecheck && npm run build && npm run validate && node scripts/check.mjs",
+    "typecheck": "tsc && tsc -p tsconfig.test.json",
     "licenses": "node scripts/licenses.mjs",
-    "licenses:check": "node scripts/licenses.mjs --check"
+    "licenses:check": "node scripts/licenses.mjs --check",
+    "format:check": "prettier --check \"worker/**/*.ts\" \"test/**/*.ts\" \"scripts/**/*.mjs\""
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.6.0",
@@ -17,6 +18,7 @@
     "zod": "^4.2.0"
   },
   "devDependencies": {
+    "@types/node": "^24.19.5",
     "esbuild": "^0.27.0",
     "prettier": "^3.7.0",
     "typescript": "^5.9.0"

@@ -1,10 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { client, search, get, fixture } from "../worker/read.ts";
+import { client } from "../worker/zotero.ts";
+import { search, get, fixture } from "../worker/read.ts";
 test("fixture and validation", async () => {
   assert.equal((await search(fixture, { query: "telescope" })).total, 1);
   assert.equal(
-    (await get(fixture, "TEST2345")).metadata.tags[0].tag,
+    (await get(fixture, "TEST2345")).metadata.tags?.[0].tag,
     "example",
   );
   await assert.rejects(search(fixture, { query: "x", limit: 51 }));
@@ -19,9 +20,12 @@ test("personal scope and explicit page", async () => {
       String(url),
       /users\/7\/items\/top.*qmode=everything&limit=1&start=3/,
     );
-    return Response.json([{ key: "TEST2345", data: { title: "t" } }], {
-      headers: { "Total-Results": "6" },
-    });
+    return Response.json(
+      [{ key: "TEST2345", data: { title: "t", itemType: "book" } }],
+      {
+        headers: { "Total-Results": "6" },
+      },
+    );
   });
   assert.equal(
     (await search(c, { query: "t", mode: "everything", limit: 1, offset: 3 }))
@@ -76,5 +80,33 @@ test("scope and create-only transport", async () => {
     if (write) await c.request("/items", body);
     else assert.throws(() => c.request("/items", body));
     assert.equal(posts, Number(write));
+  }
+});
+
+test("require boolean permissions and matching bibliographic records", async () => {
+  await assert.rejects(
+    client("mock", async () =>
+      Response.json({
+        userID: 7,
+        access: { user: { library: "false", write: true } },
+      }),
+    ),
+    /personal_library_required/,
+  );
+  for (const [key, itemType, reason] of [
+    ["TEST2346", "book", /invalid_item/],
+    ["TEST2345", "attachment", /unsupported_record/],
+    ["TEST2345", null, /invalid_item/],
+  ] as const) {
+    await assert.rejects(
+      get(
+        {
+          ...fixture,
+          request: async () => Response.json({ key, data: { itemType } }),
+        },
+        "TEST2345",
+      ),
+      reason,
+    );
   }
 });

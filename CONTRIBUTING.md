@@ -16,10 +16,12 @@ with a test in `test/`. Cover observable results, including what the server
 leaves unchanged after an error. For MCP changes, update
 [`scripts/check.mjs`](scripts/check.mjs) to exercise the bundled Worker.
 
-Before submitting code, run `npm run check`. It runs the unit tests, type-checks
-the Worker, builds the bundle, validates the artifact and exercises MCP calls.
+Before submitting code, run `npm run check`. It checks formatting, runs unit tests,
+type-checks the Worker and tests, builds the bundle, validates the artifact and exercises MCP calls.
 The build also checks dependency notices. Format changed TypeScript and
-JavaScript files with the installed Prettier version.
+JavaScript files with the installed Prettier version. Run `npm run format:check`
+to verify formatting alone. The Worker configuration excludes Node globals.
+The test configuration extends it with Node types for the test runner.
 
 Describe the checks you ran and any gaps. Keep private library contents, real
 item keys, credentials and deployment identifiers out of fixtures and reports.

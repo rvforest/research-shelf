@@ -14,7 +14,7 @@ conflict handling to the application.
 ## Decision
 
 Implement the required Zotero Web API v3 calls in
-[`worker/read.ts`](../../worker/read.ts). Resolve the personal library from
+[`worker/zotero.ts`](../../worker/zotero.ts). Resolve the personal library from
 the configured key and inject the client into operations. Keep metadata
 provider requests separate from authenticated Zotero requests.
 

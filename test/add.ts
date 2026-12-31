@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { add, parse } from "../worker/add.ts";
-import type { Client } from "../worker/read.ts";
+import { parse } from "../worker/identifiers.ts";
+import { add } from "../worker/add.ts";
+import { item, type Client } from "../worker/zotero.ts";
+import type { z } from "zod";
 const doi = "10.1234/example";
 const args = {
   identifier: "https://doi.org/10.1234/EXAMPLE",
@@ -14,8 +16,8 @@ const cross =
     Response.json({
       message: { DOI: doi, type: "journal-article", title: [title] },
     });
-function mock(reply: any = { successful: { 0: { key: "TEST2345" } } }) {
-  const rows: any[] = [];
+function mock(reply: unknown = { successful: { 0: { key: "TEST2345" } } }) {
+  const rows: z.infer<typeof item>[] = [];
   const c: Client = {
     library: { id: "7" },
     async request(path, w) {
@@ -28,7 +30,7 @@ function mock(reply: any = { successful: { 0: { key: "TEST2345" } } }) {
         });
       assert.equal(w.version, "8");
       if (reply instanceof Error) throw reply;
-      rows.push({ key: "TEST2345", data: w.data });
+      rows.push(item.parse({ key: "TEST2345", data: w.data }));
       return Response.json(reply);
     },
   };
