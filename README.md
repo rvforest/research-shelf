@@ -72,17 +72,13 @@ The checks run unit tests, type-check the Worker, build and validate the ES modu
 
 The tool surface excludes updates and deletes. A write-enabled key has broader permissions than the tools expose. Keep it in managed secrets and revoke it if compromised.
 
-## Dependency notices
-
-After changing dependencies, run `npm ci` and `npm run licenses`. Review and commit the updated [notices](THIRD_PARTY.md). The build checks for drift and copies the notices into `dist/`. Run `npm run licenses:check` to check them separately.
-
-The generator includes all locked runtime dependencies, even if bundling removes some code. It stops on unrecognized licenses or missing texts. The versioned exception in `scripts/licenses/` supplies the [upstream license](https://github.com/nodable/val-parsers/blob/main/LICENSE) missing from the `@nodable/entities` package.
-
 ## Implementation
 
 [Zotero Web API v3](https://www.zotero.org/support/dev/web_api/v3/start) requests and read operations live in `worker/read.ts`. Identifier resolution and duplicate checks live in `worker/add.ts`. The Worker entry point registers tools with the [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk).
 
-Research Shelf implements its own Zotero client. See [third-party notices](THIRD_PARTY.md) for dependency licenses.
+Research Shelf implements its own Zotero client. The [architecture decision records](docs/adr/README.md) explain the design and its trade-offs.
+
+See the [contributor guide](CONTRIBUTING.md) for development and testing, and [third-party notices](THIRD_PARTY.md) for dependency licenses.
 
 ## Related projects
 

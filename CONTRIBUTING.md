@@ -1,0 +1,64 @@
+# Contributing to Research Shelf
+
+## Local development
+
+Use Node.js 24, npm and Bash. Run `npm ci` from the repository root on a fresh
+checkout or after the lockfile changes. Local checks use synthetic data and
+mocked APIs. Leave the Site manifest and Zotero credentials out of the checkout.
+
+Keep changes small and reviewable. Prefer a feature branch for implementation
+work. Update the [README](README.md) and examples when behavior changes.
+
+## Testing
+
+Run `npm test` for fast feedback. For bug fixes, first reproduce the failure
+with a test in `test/`. Cover observable results, including what the server
+leaves unchanged after an error. For MCP changes, update
+[`scripts/check.mjs`](scripts/check.mjs) to exercise the bundled Worker.
+
+Before submitting code, run `npm run check`. It runs the unit tests, type-checks
+the Worker, builds the bundle, validates the artifact and exercises MCP calls.
+The build also checks dependency notices. Format changed TypeScript and
+JavaScript files with the installed Prettier version.
+
+Describe the checks you ran and any gaps. Keep private library contents, real
+item keys, credentials and deployment identifiers out of fixtures and reports.
+
+## Dependency notices
+
+Review each dependency for necessity, Worker compatibility and licensing.
+After updating `package.json` and `package-lock.json`, run
+
+```sh
+npm ci
+npm run licenses
+npm run check
+```
+
+Review and commit the manifest and lockfile changes with the regenerated
+[third-party notices](THIRD_PARTY.md). The build copies the notices to `dist/`.
+Use `npm run licenses:check` to check for drift without rebuilding.
+
+The [generator](scripts/licenses.mjs) includes all locked runtime dependencies,
+even if bundling removes some code. It stops on unfamiliar licenses or missing
+texts. Investigate the package and upstream license before adding an exception.
+Keep any fallback text under `scripts/licenses/`, scoped to the reviewed version.
+For example, `@nodable/entities@3.1.0` omits its
+[upstream license](https://github.com/nodable/val-parsers/blob/main/LICENSE)
+from the npm package. Use the generator for all changes to `THIRD_PARTY.md`.
+
+## Architecture decisions
+
+Read the [ADR index](docs/adr/README.md) before proposing architectural changes.
+Write a short record when a choice changes a trust boundary, a public contract
+or a dependency that would be costly to replace. Routine refactors and fixes
+that preserve existing decisions need no ADR.
+
+1. Use the next four-digit number and a descriptive filename under `docs/adr/`.
+   Give the record a decision title and sections for Status, Context, Decision
+   and Consequences. Explain the trade-off and the alternatives considered.
+2. List the record in the index as Proposed. Mark it Accepted in both places
+   when adopted.
+3. To replace an accepted decision, write a new ADR linking to the old one.
+   Update the old status and index to say Superseded by the new record, with
+   a link. Preserve the original reasoning.

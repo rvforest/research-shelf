@@ -1,0 +1,13 @@
+# Architecture decision records
+
+These records explain the choices behind Research Shelf. See the
+[contributor guide](../../CONTRIBUTING.md) for how to propose or replace a decision.
+
+| ADR | Decision | Status |
+| --- | --- | --- |
+| 0001 | [Run as a stateless, serverless Worker](0001-stateless-worker.md) | Accepted |
+| 0002 | [Use the Zotero Web API directly](0002-zotero-web-api.md) | Accepted |
+| 0003 | [Use the official MCP TypeScript SDK](0003-mcp-sdk.md) | Accepted |
+| 0004 | [Delegate inbound authentication to the host](0004-host-authentication.md) | Accepted |
+| 0005 | [Preserve existing records on import](0005-preserve-existing-records.md) | Accepted |
+| 0006 | [Resolve identifiers through trusted metadata providers](0006-metadata-providers.md) | Accepted |

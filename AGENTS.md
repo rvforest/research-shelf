@@ -2,6 +2,9 @@
 
 Research Shelf is a single-user MCP server for a personal Zotero library.
 Read the relevant implementation, tests and README before changing behavior.
+Consult the [ADR index](docs/adr/README.md) before architectural changes.
+Read the relevant decisions and follow the [contributor guide](CONTRIBUTING.md)
+to record new decisions. Supersede accepted ADRs instead of rewriting their rationale.
 Keep changes focused and preserve unrelated work.
 
 ## Architecture
@@ -50,8 +53,7 @@ Keep changes focused and preserve unrelated work.
 
 ## Checks and delivery
 
-Use Node.js 24, npm and Bash. Run `npm ci` on a fresh checkout or after
-lockfile changes. No credentials or Site manifest are needed for local checks.
+Follow [CONTRIBUTING.md](CONTRIBUTING.md) for setup, checks and dependency notices.
 
 - Run `npm test` for fast feedback. Use `node:test` and `node:assert/strict`
   in `test/*.ts`. Test observable behavior, including failure paths. For a
@@ -59,13 +61,7 @@ lockfile changes. No credentials or Site manifest are needed for local checks.
 - For MCP changes, exercise the bundled Worker through `scripts/check.mjs`.
   Verify that repeated imports issue at most one create request in the
   successful duplicate scenario.
-- Run `npm run check` before delivering code changes. It runs tests, strict
-  Worker type checking, the build (including notice checks), artifact
-  validation and mocked MCP calls. Report what ran and any gaps.
-- Evaluate new dependencies for necessity, license and Worker compatibility.
-  Commit lockfile changes. Run `npm run licenses` after dependency changes
-  and review the generated `THIRD_PARTY.md`. Keep reviewed exceptions in
-  `scripts/licenses/`.
+- Run `npm run check` before delivering code changes. Report what ran and any gaps.
 - Update the README and examples when behavior changes. Keep commits small
   and reviewable. Prefer a feature branch for implementation changes.
   Treat deployment, publication and live library writes as separate actions
