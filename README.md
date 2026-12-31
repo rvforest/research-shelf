@@ -1,6 +1,6 @@
 # Research Shelf
 
-Research Shelf connects an AI assistant to a personal Zotero library through the Model Context Protocol (MCP). Search your references, look up a paper’s abstract and tags, or save a paper by DOI or arXiv ID.
+Research Shelf connects an AI assistant to a personal Zotero library through the Model Context Protocol (MCP). Search your references, look up a paper’s abstract and tags, or save a reference by DOI, arXiv ID or supplied bibliographic metadata.
 
 ## Motivation
 
@@ -20,7 +20,7 @@ That workflow shaped the design for a private, single-user deployment.
 | --- | --- | --- |
 | `search` | `query`, optional `limit` (1–50, default 10), `offset` (default 0), `mode` | One page of summaries, the total count and the next offset |
 | `get` | `item_key` from a search result | Bibliographic metadata including abstract, identifiers and tags when available |
-| `add` | `identifier`, optional `collection` and `tags` | Creation or duplicate status, item key, title, Zotero link and metadata warnings |
+| `add` | Exactly one of `identifier` or `record`, optional `collection` and `tags` | Creation or duplicate status, item key, title, Zotero link and metadata warnings |
 
 Search defaults to `titleCreatorYear`. Use `everything` for Zotero’s broader search, including indexed full text. Pass `next_offset` back as `offset` to read another page. A null offset marks the end.
 
@@ -37,11 +37,52 @@ For example, ask your assistant to “Save arXiv:1706.03762 with the tag transfo
 
 Research Shelf resolves supported journal articles, conference papers and preprints through Crossref, and arXiv submissions through the arXiv API. You can also use HTTPS DOI and arXiv links. Only metadata is imported. The server does not retrieve PDFs or scrape web pages.
 
+### Saving supplied metadata
+
+To save a blog post, pass a Zotero `record` to the same `add` tool. Supply
+`tags` and an existing `collection` key outside the record for either input form.
+
+```json
+{
+  "record": {
+    "itemType": "blogPost",
+    "title": "A field guide to example data",
+    "blogTitle": "Example Lab",
+    "url": "https://example.org/posts/field-guide",
+    "creators": [{ "creatorType": "author", "name": "Example Lab" }]
+  },
+  "tags": ["reading"]
+}
+```
+
+Research Shelf sends only supplied bibliographic metadata and placement to
+Zotero. It never visits the URL or contacts metadata providers for a record.
+Omit unavailable fields. Use [Zotero field names and creator roles](https://www.zotero.org/support/dev/web_api/v3/types_and_fields)
+for the selected type. Each creator needs a role and either a single
+`name` or a `lastName` with optional `firstName`.
+
+- Use a top-level bibliographic type such as `webpage`, `report`, `book` or
+  `blogPost`. Supply a nonempty `title` (`caseName` for cases, `subject` for
+  email, `nameOfAct` for statutes).
+- Include a DOI, arXiv identifier (for example, a preprint's `archiveID`),
+  or absolute HTTP(S) URL. ISBN is accepted where applicable but cannot
+  identify a record on its own.
+- Omit keys, versions, state, relations and child items. Unknown fields and
+  inappropriate creator roles cause validation errors.
+
+### Import results
+
 - `created` means Zotero confirmed the new item. Supply an existing collection key to file it on creation.
 - `already_exists` returns the matching item without changing its tags or collections.
 - `revision_mismatch` means the requested arXiv revision differs from the saved revision or the saved revision could not be verified.
 
-Matching uses normalized identifiers, not title similarity. A journal DOI and an arXiv manuscript can coexist. The duplicate check reads up to 2,000 top-level records. If it reaches the limit without establishing absence, the import stops. Writes use a library version check. After a conflict or uncertain write result, check the library before retrying.
+Explicit records also match by normalized web address. Host case and default
+ports are normalized. Path case, query parameters and fragments matter.
+Conflicting identities (`identifier_conflict`) and multiple matching records
+(`ambiguous_identity`) stop the import without a write. Titles alone never match.
+Explicit records require a complete scan to establish a unique match.
+
+A journal DOI and an arXiv manuscript can coexist. The duplicate check reads up to 2,000 top-level records. If it reaches the limit without establishing absence, the import stops. Writes use a library version check. After a conflict or uncertain write result, check the library before retrying.
 
 ## Build and test
 

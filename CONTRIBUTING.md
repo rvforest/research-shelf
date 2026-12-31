@@ -64,3 +64,22 @@ that preserve existing decisions need no ADR.
 3. To replace an accepted decision, write a new ADR linking to the old one.
    Update the old status and index to say Superseded by the new record, with
    a link. Preserve the original reasoning.
+
+## Zotero schema updates
+
+The Worker validates explicit records offline. The generator reads
+[Zotero's public schema](https://www.zotero.org/support/dev/web_api/v3/types_and_fields)
+from standard input and keeps only field names, title mappings and creator roles.
+To refresh intentionally, use a fresh or cached copy of the public schema.
+
+```sh
+curl -fsS --compressed https://api.zotero.org/schema | node scripts/schema.mjs
+git diff -- src/zotero/types.generated.ts
+npm run check
+```
+
+Review new types and fields against the corresponding
+[creation templates](https://www.zotero.org/support/dev/web_api/v3/write_requests)
+and the exclusions in [ADR 0008](docs/adr/0008-explicit-records.md). Check for
+new control fields or child types before accepting a snapshot. Update the
+type-count test only after review. Builds and tests do not fetch this schema.

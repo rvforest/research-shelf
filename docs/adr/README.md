@@ -12,3 +12,4 @@ These records explain the choices behind Research Shelf. See the
 | 0005 | [Preserve existing records on import](0005-preserve-existing-records.md) | Accepted |
 | 0006 | [Resolve identifiers through trusted metadata providers](0006-metadata-providers.md) | Accepted |
 | 0007 | [Separate hosting, MCP and library operations](0007-source-boundaries.md) | Accepted |
+| 0008 | [Accept explicit bibliographic records in add](0008-explicit-records.md) | Proposed |
