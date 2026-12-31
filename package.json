@@ -1,0 +1,22 @@
+{
+  "name": "research-shelf",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bash scripts/build.sh",
+    "validate": "node scripts/validate-artifact.mjs",
+    "test": "node --test test/*.ts",
+    "check": "npm test && npm run typecheck && npm run build && npm run validate && node scripts/check.mjs",
+    "typecheck": "tsc --noEmit --allowImportingTsExtensions --target es2022 --module nodenext --strict --skipLibCheck worker/*.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.6.0",
+    "fast-xml-parser": "^5.5.0",
+    "zod": "^4.2.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.27.0",
+    "prettier": "^3.7.0",
+    "typescript": "^5.9.0"
+  }
+}
