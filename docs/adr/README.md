@@ -11,3 +11,4 @@ These records explain the choices behind Research Shelf. See the
 | 0004 | [Delegate inbound authentication to the host](0004-host-authentication.md) | Accepted |
 | 0005 | [Preserve existing records on import](0005-preserve-existing-records.md) | Accepted |
 | 0006 | [Resolve identifiers through trusted metadata providers](0006-metadata-providers.md) | Accepted |
+| 0007 | [Separate hosting, MCP and library operations](0007-source-boundaries.md) | Accepted |

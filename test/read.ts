@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { client } from "../worker/zotero.ts";
-import { search, get, fixture } from "../worker/read.ts";
+import { client } from "../src/zotero/client.ts";
+import { fixture } from "../src/fixtures/library.ts";
+import { get } from "../src/operations/get.ts";
+import { search } from "../src/operations/search.ts";
 test("fixture and validation", async () => {
   assert.equal((await search(fixture, { query: "telescope" })).total, 1);
   assert.equal(

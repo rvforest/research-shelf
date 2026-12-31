@@ -1,14 +1,11 @@
 import { z } from "zod";
-import {
-  Failure,
-  key,
-  readPage,
-  decode,
-  type ItemData,
-  type Client,
-} from "./zotero.ts";
-import { known, parse, type ID } from "./identifiers.ts";
-import { resolve } from "./metadata.ts";
+import { Failure, decode } from "../response.ts";
+import type { Client } from "../zotero/client.ts";
+import { key, readPage, writeReply, type ItemData } from "../zotero/schemas.ts";
+import { known, parse, type ID } from "../metadata/identifiers.ts";
+import { fromCrossref } from "../metadata/crossref.ts";
+import { fromArxiv } from "../metadata/arxiv.ts";
+
 export const input = z.strictObject({
   identifier: z.string(),
   collection: key.optional(),
@@ -27,19 +24,6 @@ export type AddResult = Summary &
     | { status: "revision_mismatch"; requested: string; existing: string[] }
   );
 const scanLimit = 2000;
-const noEntries = z.strictObject({}).optional();
-const writeReply = z.union([
-  z.object({
-    successful: z.strictObject({ "0": z.object({ key }) }),
-    failed: noEntries,
-    unchanged: noEntries,
-  }),
-  z.object({
-    failed: z.strictObject({ "0": z.object({ code: z.number() }) }),
-    successful: noEntries,
-    unchanged: noEntries,
-  }),
-]);
 
 function summary(library: Client["library"], k: string, d: ItemData): Summary {
   return {
@@ -124,7 +108,9 @@ export async function add(
   const check = await scan(c, id);
   if (check.found) return check.result;
   const { version } = check;
-  const data = await resolve(id, send);
+  const data = await (id.kind === "doi"
+    ? fromCrossref(id, send)
+    : fromArxiv(id, send));
   if (!data.title) throw new Failure("missing_title");
   const body = {
     ...data,

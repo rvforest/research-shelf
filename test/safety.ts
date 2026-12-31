@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { add } from "../worker/add.ts";
-import { client } from "../worker/zotero.ts";
-import { search } from "../worker/read.ts";
+import { add } from "../src/operations/add.ts";
+import { client } from "../src/zotero/client.ts";
+import { search } from "../src/operations/search.ts";
 
 const identifier = "10.1234/paper";
 const metadata = async () =>

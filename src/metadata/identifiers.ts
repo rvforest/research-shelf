@@ -1,4 +1,6 @@
-import { Failure, type ItemData } from "./zotero.ts";
+import { Failure } from "../response.ts";
+import type { ItemData } from "../zotero/schemas.ts";
+
 export type ID =
   | { kind: "doi"; value: string }
   | { kind: "arxiv"; value: string; revision?: string };

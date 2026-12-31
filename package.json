@@ -10,7 +10,7 @@
     "typecheck": "tsc && tsc -p tsconfig.test.json",
     "licenses": "node scripts/licenses.mjs",
     "licenses:check": "node scripts/licenses.mjs --check",
-    "format:check": "prettier --check \"worker/**/*.ts\" \"test/**/*.ts\" \"scripts/**/*.mjs\""
+    "format:check": "prettier --check \"src/**/*.ts\" \"test/**/*.ts\" \"scripts/**/*.mjs\""
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.6.0",

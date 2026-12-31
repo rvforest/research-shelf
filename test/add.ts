@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parse } from "../worker/identifiers.ts";
-import { add } from "../worker/add.ts";
-import { item, type Client } from "../worker/zotero.ts";
+import { parse } from "../src/metadata/identifiers.ts";
+import { add } from "../src/operations/add.ts";
+import { item } from "../src/zotero/schemas.ts";
+import type { Client } from "../src/zotero/client.ts";
 import type { z } from "zod";
 const doi = "10.1234/example";
 const args = {

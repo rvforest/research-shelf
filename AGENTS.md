@@ -9,13 +9,14 @@ Keep changes focused and preserve unrelated work.
 
 ## Architecture
 
-- Keep `worker/index.ts` thin. Use the official MCP SDK for protocol handling
-  and Zod for tool inputs. Treat tool names, arguments, annotations, structured
-  results and error codes as a public API.
-- Keep transport and response validation in `worker/zotero.ts`, read tools in
-  `worker/read.ts` and imports in `worker/add.ts`. Use `worker/identifiers.ts`
-  for matching and `worker/metadata.ts` for provider lookups. Inject the
-  client and network calls so operations can be tested in isolation.
+- Keep routing, environment bindings and HTTP transport in `src/worker/`.
+  Choose the synthetic library from `src/fixtures/` only when no key is configured.
+- Register tools and format MCP results in `src/mcp/`. Treat names, arguments,
+  annotations, structured results and error codes as a public API.
+- Keep tool behavior in `src/operations/`, library requests and schemas in
+  `src/zotero/`, and identifiers and provider lookups in `src/metadata/`.
+  Inject clients and network calls. These modules must not import the Worker
+  or MCP adapter. See [ADR 0007](docs/adr/0007-source-boundaries.md).
 - Use standard Web APIs in the Worker. Keep Node-specific code in tests and
   build scripts. Keep credentials and request state out of module globals.
   Zotero owns persistent library data.

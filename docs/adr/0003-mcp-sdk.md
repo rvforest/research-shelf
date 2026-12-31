@@ -13,7 +13,7 @@ protocol negotiation and transport compatibility.
 ## Decision
 
 Use the official MCP TypeScript SDK in
-[`worker/index.ts`](../../worker/index.ts). Register tools with Zod input
+[`src/mcp/server.ts`](../../src/mcp/server.ts). Register tools with Zod input
 schemas and keep the operations callable independently of MCP.
 
 ## Consequences
