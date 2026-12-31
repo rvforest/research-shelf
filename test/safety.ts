@@ -184,3 +184,26 @@ test("invalid Atom responses and wrong arXiv revisions do not create records", a
   }
   assert.equal(writes(), 0);
 });
+
+test("a matching URL on the first page cannot mask a later library conflict", async () => {
+  const record = {
+    itemType: "webpage",
+    url: "https://example.org/post",
+    title: "Example",
+  };
+  const { c, writes } = await setup((offset) =>
+    offset
+      ? page([row(1)], "2", "2")
+      : page([{ key: "TEST2345", data: record }], "2"),
+  );
+  await assert.rejects(add(c, { record }, metadata), /conflict/);
+  assert.equal(writes(), 0);
+});
+test("reject malformed duplicate pages before an explicit create", async () => {
+  const record = { itemType: "report", title: "Example", DOI: identifier };
+  const { c, writes } = await setup(() =>
+    page([{ ...row(0), data: { itemType: "report", url: 42 } }], "1"),
+  );
+  await assert.rejects(add(c, { record }, metadata), /invalid_page/);
+  assert.equal(writes(), 0);
+});

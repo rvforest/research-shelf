@@ -30,8 +30,14 @@ export function parse(raw: string): ID {
 export function known(data: ItemData): ID[] {
   return [
     data.DOI,
-    data.archiveID,
-    data.url,
+    // An archive number from another repository is not an arXiv identity.
+    !data.repository || isArxivRepository(data.repository)
+      ? data.archiveID
+      : undefined,
+    data.url?.replace(
+      /^(https?:\/\/(?:www\.)?arxiv\.org\/(?:abs|pdf)\/[^?#]+)[?#].*$/i,
+      "$1",
+    ),
     ...String(data.extra || "")
       .split("\n")
       .filter((x) => /^(doi|arxiv):/i.test(x)),
@@ -43,4 +49,9 @@ export function known(data: ItemData): ID[] {
       return [];
     }
   });
+}
+
+/** Repository-qualified archive numbers only identify arXiv in its own namespace. */
+export function isArxivRepository(value: unknown): boolean {
+  return typeof value === "string" && /^arxiv(?:\.org)?$/i.test(value.trim());
 }

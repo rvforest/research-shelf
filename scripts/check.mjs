@@ -1,15 +1,20 @@
 import worker from "../dist/server/index.js";
 import assert from "node:assert/strict";
 let posts = 0;
+let metadataCalls = 0;
+const unexpected = [];
+let libraryCalls = 0;
 let simulateTimeout = false;
 const rows = [];
 globalThis.fetch = async (url, init) => {
+  if (url.includes("api.zotero.org/")) libraryCalls++;
   if (url === "https://api.zotero.org/keys/current")
     return Response.json({
       userID: 7,
       access: { user: { library: true, write: true } },
     });
   if (url.startsWith("https://api.crossref.org/works/")) {
+    metadataCalls++;
     assert.equal(init.headers, undefined);
     return Response.json({
       message: {
@@ -28,28 +33,17 @@ globalThis.fetch = async (url, init) => {
         "Total-Results": String(rows.length),
       },
     });
+  if (url !== "https://api.zotero.org/users/7/items") unexpected.push(url);
   assert.equal(url, "https://api.zotero.org/users/7/items");
   assert.equal(init.method, "POST");
   posts++;
   if (simulateTimeout) return new Response(null, { status: 504 });
-  rows.push({ key: "TEST2345", data: JSON.parse(init.body)[0] });
-  return Response.json({ successful: { 0: { key: "TEST2345" } } });
+  const key = "TEST234" + (5 + rows.length);
+  rows.push({ key, data: JSON.parse(init.body)[0] });
+  return Response.json({ successful: { 0: { key } } });
 };
 const paper = { name: "add", arguments: { identifier: "10.1234/example" } };
-for (const [method, params, expected] of [
-  ["server/discover", {}],
-  ["tools/list", {}],
-  ["tools/call", { name: "search", arguments: { query: "telescope" } }],
-  ["tools/call", { name: "get", arguments: { item_key: "TEST2345" } }],
-  ["tools/call", paper, "created"],
-  ["tools/call", paper, "already_exists"],
-  [
-    "tools/call",
-    { name: "add", arguments: { identifier: "10.1234/timeout" } },
-    "write_unknown_recheck",
-  ],
-]) {
-  simulateTimeout = expected === "write_unknown_recheck";
+async function rpc(method, params) {
   const response = await worker.fetch(
     new Request("https://example.org/mcp", {
       method: "POST",
@@ -79,8 +73,25 @@ for (const [method, params, expected] of [
     }),
     params.name === "add" ? { ZOTERO_API_KEY: "mock" } : {},
   );
-  const { result } = await response.json();
+  const envelope = await response.json();
   assert.equal(response.status, 200);
+  return envelope;
+}
+for (const [method, params, expected] of [
+  ["server/discover", {}],
+  ["tools/list", {}],
+  ["tools/call", { name: "search", arguments: { query: "telescope" } }],
+  ["tools/call", { name: "get", arguments: { item_key: "TEST2345" } }],
+  ["tools/call", paper, "created"],
+  ["tools/call", paper, "already_exists"],
+  [
+    "tools/call",
+    { name: "add", arguments: { identifier: "10.1234/timeout" } },
+    "write_unknown_recheck",
+  ],
+]) {
+  simulateTimeout = expected === "write_unknown_recheck";
+  const { result } = await rpc(method, params);
   if (method === "server/discover")
     assert.ok(result.supportedVersions.includes("2026-07-28"));
   else if (method === "tools/list")
@@ -116,3 +127,69 @@ assert.equal(
   404,
 );
 assert.equal(posts, 2);
+
+simulateTimeout = false;
+const {
+  result: { tools },
+} = await rpc("tools/list", {});
+const schema = tools.find((t) => t.name === "add").inputSchema;
+assert.ok(schema.properties.record && schema.properties.identifier);
+const record = {
+  itemType: "blogPost",
+  title: "Post",
+  blogTitle: "Blog",
+  url: "https://example.org/Entry",
+};
+const addRecord = (args) => rpc("tools/call", { name: "add", arguments: args });
+const before = libraryCalls;
+for (const args of [
+  {},
+  { record, identifier: "10.1234/example" },
+  { record: { ...record, key: "TEST2345" } },
+  { record: { ...record, creators: [{ creatorType: "editor", name: "A" }] } },
+  { record: { ...record, url: undefined } },
+]) {
+  const res = await addRecord(args);
+  assert.ok(
+    res.error?.code === -32602 || res.result?.isError,
+    JSON.stringify(res),
+  );
+  assert.match(JSON.stringify(res), /record|identifier|creatorType/);
+}
+assert.equal(libraryCalls, before);
+const placement = { tags: ["sample"], collection: "COLL2345" };
+const created = await addRecord({ record, ...placement });
+assert.equal(created.result.structuredContent.status, "created");
+assert.deepEqual(rows[1].data, {
+  ...record,
+  tags: [{ tag: "sample" }],
+  collections: ["COLL2345"],
+});
+const duplicate = await addRecord({
+  record: { ...record, url: "https://EXAMPLE.ORG:443/Entry" },
+  tags: ["other"],
+});
+assert.equal(duplicate.result.structuredContent.status, "already_exists");
+assert.equal(
+  duplicate.result.structuredContent.item_key,
+  created.result.structuredContent.item_key,
+);
+assert.equal(posts, 3);
+assert.equal(metadataCalls, 2);
+
+const explicitPaper = await addRecord({
+  record: {
+    itemType: "journalArticle",
+    title: "Article",
+    DOI: "10.1234/EXAMPLE",
+  },
+});
+assert.equal(explicitPaper.result.structuredContent.status, "already_exists");
+assert.equal(explicitPaper.result.structuredContent.item_key, "TEST2345");
+const conflict = await addRecord({
+  record: { ...record, DOI: "10.1234/example" },
+});
+assert.equal(conflict.result.structuredContent.error, "ambiguous_identity");
+assert.equal(posts, 3);
+assert.equal(metadataCalls, 2);
+assert.deepEqual(unexpected, []);

@@ -2,15 +2,28 @@ import { z } from "zod";
 import { Failure, decode } from "../response.ts";
 import type { Client } from "../zotero/client.ts";
 import { key, readPage, writeReply, type ItemData } from "../zotero/schemas.ts";
-import { known, parse, type ID } from "../metadata/identifiers.ts";
+import { known, parse } from "../metadata/identifiers.ts";
 import { fromCrossref } from "../metadata/crossref.ts";
 import { fromArxiv } from "../metadata/arxiv.ts";
+import { record, bibliographicData, titleOf } from "../zotero/record.ts";
+import { canonicalUrl, compare, type Identity } from "../metadata/identity.ts";
 
-export const input = z.strictObject({
-  identifier: z.string(),
-  collection: key.optional(),
-  tags: z.array(z.string().trim().min(1).max(100)).max(30).default([]),
-});
+export const input = z
+  .strictObject({
+    identifier: z
+      .string()
+      .describe(
+        "DOI or arXiv identifier or HTTPS link. Omit when supplying record.",
+      )
+      .optional(),
+    record: record.optional(),
+    collection: key.optional(),
+    tags: z.array(z.string().trim().min(1).max(100)).max(30).default([]),
+  })
+  .refine(
+    (v) => (v.identifier === undefined) !== (v.record === undefined),
+    "Supply exactly one of identifier or record",
+  );
 
 type Summary = {
   item_key: string;
@@ -28,7 +41,7 @@ const scanLimit = 2000;
 function summary(library: Client["library"], k: string, d: ItemData): Summary {
   return {
     item_key: key.parse(k),
-    title: d.title,
+    title: titleOf(d),
     link: "https://www.zotero.org/users/" + library.id + "/items/" + k,
     warnings: (["date", "creators", "abstractNote"] as const)
       .filter((f) => !d[f]?.length)
@@ -40,9 +53,10 @@ type ScanResult =
   { found: true; result: AddResult } | { found: false; version: string };
 
 /** Scan under a single library version. Never infer absence from a partial scan. */
-async function scan(c: Client, id: ID): Promise<ScanResult> {
+async function scan(c: Client, wanted: Identity): Promise<ScanResult> {
   let version = "",
     start = 0;
+  let match: AddResult | undefined;
   const seen = new Set<string>();
   let expected: number | undefined;
   for (;;) {
@@ -61,32 +75,28 @@ async function scan(c: Client, id: ID): Promise<ScanResult> {
     for (const row of rows) {
       if (seen.has(row.key)) throw new Failure("invalid_page");
       seen.add(row.key);
-      const matches = known(row.data).filter(
-        (x) => x.kind === id.kind && x.value === id.value,
+      if (compare(wanted, row.data) === "different") continue;
+      if (match) throw new Failure("ambiguous_identity");
+      const requested = wanted.ids.find(
+        (id) => id.kind === "arxiv" && id.revision,
       );
-      if (!matches.length) continue;
-      if (id.kind === "arxiv" && id.revision) {
-        const revisions = matches.flatMap((x) =>
-          x.kind === "arxiv" && x.revision ? [x.revision] : [],
-        );
-        if (!revisions.length || revisions.some((v) => v !== id.revision))
-          return {
-            found: true,
-            result: {
+      const revisions = known(row.data).flatMap((id) =>
+        id.kind === "arxiv" && id.revision ? [id.revision] : [],
+      );
+      const details = summary(c.library, row.key, row.data);
+      match =
+        requested?.kind === "arxiv" &&
+        requested.revision &&
+        (!revisions.length || revisions.some((v) => v !== requested.revision))
+          ? {
               status: "revision_mismatch",
-              ...summary(c.library, row.key, row.data),
-              requested: id.revision,
+              ...details,
+              requested: requested.revision,
               existing: revisions,
-            },
-          };
-      }
-      return {
-        found: true,
-        result: {
-          status: "already_exists",
-          ...summary(c.library, row.key, row.data),
-        },
-      };
+            }
+          : { status: "already_exists", ...details };
+      // Keep the identifier shortcut. Explicit records must resolve to a unique item.
+      if (wanted.kind === "identifier") return { found: true, result: match };
     }
     start += rows.length;
     if (start === total) break;
@@ -94,7 +104,7 @@ async function scan(c: Client, id: ID): Promise<ScanResult> {
       throw new Failure("duplicate_check_incomplete");
   }
 
-  return { found: false, version };
+  return match ? { found: true, result: match } : { found: false, version };
 }
 
 /** Create at most once per invocation. Recheck the library after an unknown write outcome. */
@@ -103,15 +113,29 @@ export async function add(
   args: z.input<typeof input>,
   send: typeof fetch,
 ): Promise<AddResult> {
-  const { identifier, collection, tags } = input.parse(args);
-  const id = parse(identifier);
-  const check = await scan(c, id);
+  const { identifier, record: provided, collection, tags } = input.parse(args);
+  const source = provided
+    ? { kind: "record" as const, data: bibliographicData(provided) }
+    : parse(identifier ?? "");
+  const identity: Identity =
+    source.kind === "record"
+      ? {
+          kind: "record",
+          itemType: source.data.itemType,
+          ids: known(source.data),
+          url: source.data.url ? canonicalUrl(source.data.url) : undefined,
+        }
+      : { kind: "identifier", ids: [source] };
+  const check = await scan(c, identity);
   if (check.found) return check.result;
   const { version } = check;
-  const data = await (id.kind === "doi"
-    ? fromCrossref(id, send)
-    : fromArxiv(id, send));
-  if (!data.title) throw new Failure("missing_title");
+  const data =
+    source.kind === "record"
+      ? source.data
+      : await (source.kind === "doi"
+          ? fromCrossref(source, send)
+          : fromArxiv(source, send));
+  if (!titleOf(data)) throw new Failure("missing_title");
   const body = {
     ...data,
     tags: [...new Set(tags)].map((tag) => ({ tag })),
