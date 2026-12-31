@@ -2,6 +2,8 @@
 
 Research Shelf connects an AI assistant to a personal Zotero library through the Model Context Protocol (MCP). Search your references, look up a paper’s abstract and tags, or save a reference by DOI, arXiv ID or supplied bibliographic metadata.
 
+It is designed for one user and one personal Zotero library. The supported tools search and read library metadata, and import papers by DOI or arXiv ID. Imports stop safely when the duplicate check cannot establish that an item is absent, including when the library has more than 2,000 top-level records to scan.
+
 ## Motivation
 
 Research Shelf started with a simple goal. When an AI assistant recommends a paper, you should be able to save it on the spot and find it in Zotero the next time you open your library, even if your computer was offline when you asked.
@@ -95,9 +97,15 @@ npm run check
 
 The checks verify formatting, run unit tests, type-check the Worker and tests, build and validate the ES module, then exercise MCP discovery and tool calls against fixtures and mocked APIs. No credentials are required. The entry point is `dist/server/index.js`.
 
-## Private deployment on ChatGPT Sites
+## Deployment
 
-**Keep the Site owner-only.** Sites authenticates requests to `POST /mcp`. Anyone granted access to the tools could use the same Zotero key. The Worker has no separate login or per-user library isolation. Other hosts must supply their own authentication and access controls before exposing the endpoint.
+The host must authenticate every request to the MCP endpoint before it reaches the server. Keep the deployment accessible only to its owner: anyone granted tool access could use the same Zotero key. The Worker has no separate login or per-user library isolation. In the included Worker, the endpoint is `POST /mcp`; another host may choose a different route.
+
+Store `ZOTERO_API_KEY` in managed secrets, never in source or deployment manifests. Use a dedicated key with personal library read access; grant write access only if imports are needed. The tool surface excludes updates and deletes, but a write-enabled key has broader permissions than the tools expose. Revoke the key if compromised.
+
+### Tested deployment: ChatGPT Sites
+
+ChatGPT Sites provides authentication for the included Worker's `POST /mcp` route. Keep the Site owner-only.
 
 1. Create a private Worker Site. In the deployment checkout, set the Site’s assigned project ID in `.openai/hosting.json` and include `mcp` in its capabilities. A minimal example appears below. The manifest is ignored by Git.
 2. Run `npm run check` and deploy the contents of `dist/` through Sites. Without a key, search for `telescope` and retrieve `TEST2345`. Responses identify the synthetic fixture. Writes are disabled.
@@ -111,15 +119,13 @@ The checks verify formatting, run unit tests, type-check the Worker and tests, b
 }
 ```
 
-The tool surface excludes updates and deletes. A write-enabled key has broader permissions than the tools expose. Keep it in managed secrets and revoke it if compromised.
-
 ## Implementation
 
 The [Worker entry point](src/worker/index.ts) connects the [MCP server](src/mcp/server.ts) to ChatGPT Sites. The server uses the [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) to expose [library operations](src/operations/). Those operations use a [Zotero Web API v3 client](src/zotero/client.ts) and [metadata providers](src/metadata/) for Crossref and arXiv.
 
 Research Shelf implements its own Zotero client. The [architecture decision records](docs/adr/README.md) explain the design and its trade-offs.
 
-See the [contributor guide](CONTRIBUTING.md) for development and testing, and [third-party notices](THIRD_PARTY.md) for dependency licenses.
+See the [contributor guide](CONTRIBUTING.md) for development and testing. Research Shelf is licensed under [MIT](LICENSE); dependency licenses are listed in the [third-party notices](THIRD_PARTY.md).
 
 ## Related projects
 
