@@ -7,7 +7,9 @@
     "validate": "node scripts/validate-artifact.mjs",
     "test": "node --test test/*.ts",
     "check": "npm test && npm run typecheck && npm run build && npm run validate && node scripts/check.mjs",
-    "typecheck": "tsc --noEmit --allowImportingTsExtensions --target es2022 --module nodenext --strict --skipLibCheck worker/*.ts"
+    "typecheck": "tsc --noEmit --allowImportingTsExtensions --target es2022 --module nodenext --strict --skipLibCheck worker/*.ts",
+    "licenses": "node scripts/licenses.mjs",
+    "licenses:check": "node scripts/licenses.mjs --check"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.6.0",
