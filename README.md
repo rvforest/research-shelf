@@ -2,7 +2,17 @@
 
 Research Shelf connects an AI assistant to a personal Zotero library through the Model Context Protocol (MCP). Search your references, look up a paper’s abstract and tags, or save a paper by DOI or arXiv ID.
 
-The server runs on demand as a Cloudflare Worker. It talks directly to Zotero’s Web API, so your desktop can be offline. Zotero stores the library. Research Shelf needs no database or long-running process.
+## Motivation
+
+Research Shelf started with a simple goal. When an AI assistant recommends a paper, you should be able to save it on the spot and find it in Zotero the next time you open your library, even if your computer was offline when you asked.
+
+That workflow shaped the design for a private, single-user deployment.
+
+- **Cloud-to-cloud.** Research Shelf talks directly to Zotero’s Web API.
+- **Serverless.** A Cloudflare Worker runs on demand, so there’s no dedicated server to maintain.
+- **Stateless.** Zotero handles storage and synchronization. Research Shelf needs no database of its own.
+- **Non-destructive.** Saving an item with the same identifier again leaves the existing record, tags and collections intact.
+- **Portable.** The core library operations are separate from the Worker that handles MCP requests.
 
 ## Tools
 
@@ -72,4 +82,8 @@ The generator includes all locked runtime dependencies, even if bundling removes
 
 [Zotero Web API v3](https://www.zotero.org/support/dev/web_api/v3/start) requests and read operations live in `worker/read.ts`. Identifier resolution and duplicate checks live in `worker/add.ts`. The Worker entry point registers tools with the [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk).
 
-Related projects include [Zotero MCP](https://github.com/54yyyu/zotero-mcp) and [Cloudflare Zotero MCP](https://github.com/yousiki/cloudflare-zotero-mcp). Research Shelf implements its own Zotero client. See [third-party notices](THIRD_PARTY.md) for dependency licenses.
+Research Shelf implements its own Zotero client. See [third-party notices](THIRD_PARTY.md) for dependency licenses.
+
+## Related projects
+
+[Zotero MCP](https://github.com/54yyyu/zotero-mcp) and [Cloudflare Zotero MCP](https://github.com/yousiki/cloudflare-zotero-mcp) are two other open-source projects that connect AI assistants to Zotero through MCP.
