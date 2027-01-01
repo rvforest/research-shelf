@@ -13,3 +13,4 @@ These records explain the choices behind Research Shelf. See the
 | 0006 | [Resolve identifiers through trusted metadata providers](0006-metadata-providers.md) | Accepted |
 | 0007 | [Separate hosting, MCP and library operations](0007-source-boundaries.md) | Accepted |
 | 0008 | [Accept explicit bibliographic records in add](0008-explicit-records.md) | Proposed |
+| 0009 | [Browse collections and tags through Zotero](0009-library-browsing.md) | Proposed |

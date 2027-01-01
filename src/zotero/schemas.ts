@@ -32,19 +32,39 @@ const data = z.looseObject({
 });
 export type ItemData = z.infer<typeof data>;
 export const item = z.object({ key, data });
-type Page = { rows: z.infer<typeof item>[]; total: number };
+const name = z.string().regex(/\S/);
+export const collection = z.object({
+  key,
+  data: z.object({ name, parentCollection: z.union([key, z.literal(false)]) }),
+});
+export const tag = z.object({ tag: name });
 
-/** Require a decimal count. An empty page past the last result is valid. */
-export async function readPage(
+type Page<T> = { rows: T[]; total: number };
+
+export function readPage(
   response: Response,
   start: number,
   limit: number,
-): Promise<Page> {
+): Promise<Page<z.infer<typeof item>>> {
+  return decodePage(response, start, limit, item);
+}
+
+/** Require a decimal count. An empty page past the last result is valid. */
+export async function decodePage<T>(
+  response: Response,
+  start: number,
+  limit: number,
+  schema: z.ZodType<T>,
+): Promise<Page<T>> {
   const count = response.headers.get("Total-Results");
   if (!count || !/^\d+$/.test(count) || !Number.isSafeInteger(Number(count)))
     throw new Failure("invalid_page");
   const total = Number(count);
-  const rows = await decode(response, z.array(item).max(limit), "invalid_page");
+  const rows = await decode(
+    response,
+    z.array(schema).max(limit),
+    "invalid_page",
+  );
   if (rows.length > Math.max(0, total - start))
     throw new Failure("invalid_page");
   return { rows, total };
