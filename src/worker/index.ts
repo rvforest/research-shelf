@@ -6,7 +6,7 @@ import { fixture } from "../fixtures/library.ts";
 export default {
   async fetch(
     req: Request,
-    env: { ZOTERO_API_KEY?: string },
+    env: { ZOTERO_API_KEY?: string; ZOTERO_GROUP_ID?: string },
   ): Promise<Response> {
     const path = new URL(req.url).pathname;
     if (path === "/" && req.method === "GET")
@@ -20,7 +20,10 @@ export default {
     return createMcpHandler(() =>
       createServer({
         source: token ? "zotero" : "synthetic_fixture",
-        openLibrary: () => (token ? client(token) : Promise.resolve(fixture)),
+        openLibrary: () =>
+          token
+            ? client(token, fetch, env.ZOTERO_GROUP_ID)
+            : Promise.resolve(fixture),
         send: fetch,
       }),
     ).fetch(req);

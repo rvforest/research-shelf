@@ -1,6 +1,6 @@
 # Working on Research Shelf
 
-Research Shelf is a single-user MCP server for a personal Zotero library.
+Research Shelf is a single-user MCP server for one configured Zotero library.
 Read the relevant implementation, tests and README before changing behavior.
 Consult the [ADR index](docs/adr/README.md) before architectural changes.
 Read the relevant decisions and follow the [contributor guide](CONTRIBUTING.md)

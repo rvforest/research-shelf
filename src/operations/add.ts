@@ -42,7 +42,12 @@ function summary(library: Client["library"], k: string, d: ItemData): Summary {
   return {
     item_key: key.parse(k),
     title: titleOf(d),
-    link: "https://www.zotero.org/users/" + library.id + "/items/" + k,
+    link:
+      "https://www.zotero.org/" +
+      (library.kind === "group" ? "groups/" : "users/") +
+      library.id +
+      "/items/" +
+      k,
     warnings: (["date", "creators", "abstractNote"] as const)
       .filter((f) => !d[f]?.length)
       .map((field) => ({ code: "missing", field })),
