@@ -134,7 +134,7 @@ test("empty library and no text use defaults without quick search parameters", a
   assert.equal(urls[3].searchParams.get("tag"), "x");
   assert.deepEqual(await listTags(fixture, { offset: 20 }), {
     tags: [],
-    total: 3,
+    total: null,
     next_offset: null,
   });
 });
@@ -269,5 +269,46 @@ test("tag pages recover when Zotero undercounts a nonempty result", async () => 
       next_offset: 5,
     },
   );
+  assert.equal(urls.length, 2);
+});
+
+test("a full tag page at the reported total can hide the last tag", async () => {
+  const { c, urls } = await mock(() => {
+    const offset = Number(urls.at(-1)?.searchParams.get("start"));
+    const rows = Array.from({ length: Math.min(10, 111 - offset) }, (_, i) => ({
+      tag: "sample-" + (offset + i),
+    }));
+    return page(rows, 110);
+  });
+  const first = await listTags(c, { offset: 100 });
+  assert.equal(first.tags.length, 10);
+  assert.equal(first.total, null);
+  assert.equal(first.next_offset, 110);
+  assert.deepEqual(await listTags(c, { offset: first.next_offset }), {
+    tags: ["sample-110"],
+    total: 111,
+    next_offset: null,
+  });
+  assert.equal(urls.length, 2);
+});
+
+test("an empty tag page beyond an undercount keeps the total unknown", async () => {
+  const { c, urls } = await mock(() => {
+    const offset = Number(urls.at(-1)?.searchParams.get("start"));
+    return page(
+      Array.from({ length: 120 - offset }, (_, i) => ({
+        tag: "sample-" + (offset + i),
+      })),
+      109,
+    );
+  });
+  const full = await listTags(c, { offset: 110 });
+  assert.equal(full.total, null);
+  assert.equal(full.next_offset, 120);
+  assert.deepEqual(await listTags(c, { offset: full.next_offset }), {
+    tags: [],
+    total: null,
+    next_offset: null,
+  });
   assert.equal(urls.length, 2);
 });

@@ -84,12 +84,14 @@ export async function listTags(
   if (!rows.length && offset < total) throw new Failure("invalid_page");
   const tags = rows.map((row) => row.tag);
   const next = offset + rows.length;
-  if (rows.length && next > total) {
-    // Zotero can return more tags than Total-Results accounts for.
-    // A short page reaches the end. A full page leaves the count unknown.
-    return rows.length < limit
-      ? { tags, total: next, next_offset: null }
-      : { tags, total: null, next_offset: next };
+  if (rows.length === limit && next >= total) {
+    // The reported count can be low even when this page fits it exactly.
+    return { tags, total: null, next_offset: next };
+  }
+  if (next > total) {
+    // A short nonempty page establishes the end. An empty page beyond the
+    // reported total cannot tell us where the last tag was.
+    return { tags, total: rows.length ? next : null, next_offset: null };
   }
   return { tags, total, next_offset: next < total ? next : null };
 }
