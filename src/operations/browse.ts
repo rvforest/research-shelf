@@ -66,11 +66,30 @@ function tagSubstring(query: string): string {
 export async function listTags(
   c: Client,
   input: z.input<typeof tagQuery>,
-): Promise<PageInfo & { tags: string[] }> {
+): Promise<Omit<PageInfo, "total"> & { tags: string[]; total: number | null }> {
   const args = tagQuery.parse(input);
   const params = new URLSearchParams(
     args.query ? { q: tagSubstring(args.query), qmode: "contains" } : {},
   );
-  const { rows, ...info } = await page(c, "/tags", args, tag, params);
-  return { tags: rows.map((row) => row.tag), ...info };
+  const { limit, offset } = args;
+  params.set("limit", String(limit));
+  params.set("start", String(offset));
+  const { rows, total } = await decodePage(
+    await c.request("/tags?" + params),
+    offset,
+    limit,
+    tag,
+    { allowUndercount: true },
+  );
+  if (!rows.length && offset < total) throw new Failure("invalid_page");
+  const tags = rows.map((row) => row.tag);
+  const next = offset + rows.length;
+  if (rows.length && next > total) {
+    // Zotero can return more tags than Total-Results accounts for.
+    // A short page reaches the end. A full page leaves the count unknown.
+    return rows.length < limit
+      ? { tags, total: next, next_offset: null }
+      : { tags, total: null, next_offset: next };
+  }
+  return { tags, total, next_offset: next < total ? next : null };
 }

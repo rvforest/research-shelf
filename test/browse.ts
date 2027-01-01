@@ -181,7 +181,7 @@ test("reject malformed provider rows, incomplete pages and inconsistent totals",
   for (const reply of [
     () => page([{ tag: 2 }]),
     () => page([{ tag: " " }]),
-    () => page([{ tag: "x" }], 0),
+
     () => page([], 2),
     () => page([{ tag: "a" }, { tag: "b" }]),
     () => Response.json([]),
@@ -242,4 +242,32 @@ test("fixture distinguishes literal tag substrings from whole-name item filters"
     1,
   );
   assert.equal((await search(fixture, { tags: ["ÉXAM"] })).total, 0);
+});
+
+test("tag pages recover when Zotero undercounts a nonempty result", async () => {
+  const rows = ["sample-alpha", "sample-beta"].map((tag) => ({
+    tag,
+    links: {
+      self: {
+        href: "https://example.org/tags/" + tag,
+        type: "application/json",
+      },
+    },
+    meta: { type: 0, numItems: 1 },
+  }));
+  const { c, urls } = await mock(() => page(rows, 0));
+  assert.deepEqual(await listTags(c, { limit: 5 }), {
+    tags: ["sample-alpha", "sample-beta"],
+    total: 2,
+    next_offset: null,
+  });
+  assert.deepEqual(
+    await listTags(c, { query: "sample", limit: 2, offset: 3 }),
+    {
+      tags: ["sample-alpha", "sample-beta"],
+      total: null,
+      next_offset: 5,
+    },
+  );
+  assert.equal(urls.length, 2);
 });

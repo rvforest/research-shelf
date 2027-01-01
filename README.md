@@ -33,6 +33,10 @@ and an `offset` of 0–1,000,000 (default 0). Each result includes `total` and
 `next_offset`. Pass the latter back as `offset` with the same filters until it
 is null. A parent collection can appear on a different page.
 
+Zotero can report fewer matching tags than the page contains. If that happens,
+a short page establishes the end and its total. A full page returns
+`total: null` and a next offset so the caller can continue browsing.
+
 Call `search` with `{}` to browse, or with `{"tags":["to-read"]}` to find items
 by tag alone. For a more specific search, use a key from `list_collections`
 and names from `list_tags`. For example, these arguments select items filed
