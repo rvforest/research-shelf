@@ -13,7 +13,7 @@ const literalTag = z
   )
   .refine(
     (t) => !t.includes("||") && !t.startsWith("\\-"),
-    "Exact tag filters cannot contain || or start with a backslash followed by a hyphen",
+    "Whole-name tag filters cannot contain || or start with a backslash followed by a hyphen",
   );
 
 export const query = pagination.extend({

@@ -1,6 +1,9 @@
 import { Failure } from "../response.ts";
 import type { Client } from "../zotero/client.ts";
 
+// Approximate Zotero's Unicode collation for whole tag names in this fixture.
+const tagNames = new Intl.Collator("en", { sensitivity: "base" });
+
 /** Synthetic read-only library for credential-free deployments and tests. */
 export const fixture: Client = {
   library: { id: "fixture" },
@@ -14,7 +17,7 @@ export const fixture: Client = {
         date: "2025",
         creators: [{ name: "Fixture Lab", creatorType: "author" }],
         collections: ["COLL2345"],
-        tags: [{ tag: "example" }, { tag: "-review" }],
+        tags: [{ tag: "example" }, { tag: "-review" }, { tag: "100%_ready" }],
         abstractNote: "Synthetic data only.",
       },
     };
@@ -35,10 +38,13 @@ export const fixture: Client = {
       },
     ];
     if (pathname === "/collections") return page(collections);
-    if (pathname === "/tags")
+    if (pathname === "/tags") {
+      // Decode the subset of LIKE patterns produced by listTags.
+      const literal = q === "0%" ? "0" : q.replace(/\\([\\%_])/g, "$1");
       return page(
-        row.data.tags.filter(({ tag }) => tag.toLowerCase().includes(q)),
+        row.data.tags.filter(({ tag }) => tag.toLowerCase().includes(literal)),
       );
+    }
     const selected = collections.find(
       ({ key }) => pathname === "/collections/" + key + "/items/top",
     );
@@ -48,7 +54,10 @@ export const fixture: Client = {
       p
         .getAll("tag")
         .every((value) =>
-          row.data.tags.some(({ tag }) => tag === value.replace(/^\\-/, "-")),
+          row.data.tags.some(
+            ({ tag }) =>
+              tagNames.compare(tag, value.replace(/^\\-/, "-")) === 0,
+          ),
         ) &&
       JSON.stringify(row.data).toLowerCase().includes(q);
     return page(hit ? [row] : []);

@@ -100,7 +100,7 @@ test("collection and tag endpoints request one bounded page and discard counts",
   });
 });
 
-test("text and exact tags use the collection route and repeated encoded AND terms", async () => {
+test("text and whole tag names use the collection route and repeated encoded AND terms", async () => {
   const { c, urls } = await mock(() => page([]));
   const tags = ["two words", "-review", "A+B &tag=x", "%7C%7C", "#測試"];
   await search(c, { collection: "COLL2345", tags, query: "stars" });
@@ -134,7 +134,7 @@ test("empty library and no text use defaults without quick search parameters", a
   assert.equal(urls[3].searchParams.get("tag"), "x");
   assert.deepEqual(await listTags(fixture, { offset: 20 }), {
     tags: [],
-    total: 2,
+    total: 3,
     next_offset: null,
   });
 });
@@ -142,7 +142,7 @@ test("empty library and no text use defaults without quick search parameters", a
 test("ambiguous literals and invalid filters fail before any page request", async () => {
   const { c, urls } = await mock(() => page([]));
   for (const tag of ["a || b", "a||b", "\\-review"])
-    await assert.rejects(search(c, { tags: [tag] }), /Exact tag filters/);
+    await assert.rejects(search(c, { tags: [tag] }), /Whole-name tag filters/);
   for (const input of [
     { query: " " },
     { collection: "../items" },
@@ -206,4 +206,40 @@ test("missing collection and rate limits propagate without fallback or retries",
     });
     assert.equal(limited.urls.length, 1);
   }
+});
+
+test("tag discovery escapes LIKE syntax before Zotero counts and pages", async () => {
+  for (const [query, expected] of [
+    ["100%", "100\\%"],
+    ["a_b", "a\\_b"],
+    ["\\%_", "\\\\\\%\\_"],
+    ["0", "0%"],
+    ["0%", "0\\%"],
+  ] as const) {
+    const { c, urls } = await mock(() => page([{ tag: query }], 3));
+    assert.deepEqual(await listTags(c, { query, limit: 1, offset: 1 }), {
+      tags: [query],
+      total: 3,
+      next_offset: 2,
+    });
+    assert.equal(urls.length, 1);
+    assert.equal(urls[0].searchParams.get("q"), expected);
+  }
+});
+
+test("fixture distinguishes literal tag substrings from whole-name item filters", async () => {
+  for (const query of ["%", "_", "0", "100%"]) {
+    assert.deepEqual(await listTags(fixture, { query }), {
+      tags: ["100%_ready"],
+      total: 1,
+      next_offset: null,
+    });
+  }
+  assert.equal((await listTags(fixture, { query: "0%_r" })).total, 1);
+  assert.equal((await listTags(fixture, { query: "0%_x" })).total, 0);
+  assert.equal(
+    (await search(fixture, { tags: ["ÉXAMPLE", "-RéVIEW"] })).total,
+    1,
+  );
+  assert.equal((await search(fixture, { tags: ["ÉXAM"] })).total, 0);
 });

@@ -57,13 +57,19 @@ export async function listCollections(
   };
 }
 
+// Zotero wraps q in %...% for LIKE, but PHP considers "0" empty.
+// Repeating the trailing wildcard keeps the same substring match.
+function tagSubstring(query: string): string {
+  return query === "0" ? "0%" : query.replace(/[\\%_]/g, "\\$&");
+}
+
 export async function listTags(
   c: Client,
   input: z.input<typeof tagQuery>,
 ): Promise<PageInfo & { tags: string[] }> {
   const args = tagQuery.parse(input);
   const params = new URLSearchParams(
-    args.query ? { q: args.query, qmode: "contains" } : {},
+    args.query ? { q: tagSubstring(args.query), qmode: "contains" } : {},
   );
   const { rows, ...info } = await page(c, "/tags", args, tag, params);
   return { tags: rows.map((row) => row.tag), ...info };

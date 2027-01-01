@@ -138,21 +138,29 @@ for (const name of ["search", "list_collections", "list_tags"]) {
   assert.equal(tool.inputSchema.required?.length ?? 0, 0);
   const { result } = await rpc("tools/call", { name, arguments: {} });
   assert.equal(result.structuredContent.source, "synthetic_fixture");
-  assert.equal(result.structuredContent.total, name === "search" ? 1 : 2);
+  assert.equal(
+    result.structuredContent.total,
+    { search: 1, list_collections: 2, list_tags: 3 }[name],
+  );
 }
 const browse = (name, args) => rpc("tools/call", { name, arguments: args });
 const child = await browse("list_collections", { offset: 1 });
 const collection = child.result.structuredContent.collections[0].collection_key;
 const matches = await browse("list_tags", { query: "view" });
 assert.deepEqual(matches.result.structuredContent.tags, ["-review"]);
+for (const query of ["0", "%", "_"]) {
+  const { result } = await browse("list_tags", { query });
+  assert.deepEqual(result.structuredContent.tags, ["100%_ready"]);
+  assert.equal(result.structuredContent.total, 1);
+}
 const filtered = await browse("search", {
   collection,
-  tags: ["example", "-review"],
+  tags: ["ÉXAMPLE", "-review"],
 });
 assert.equal(filtered.result.structuredContent.items[0].item_key, "TEST2345");
 const invalid = await browse("search", { tags: ["one || two"] });
 assert.ok(invalid.error?.code === -32602 || invalid.result?.isError);
-assert.match(JSON.stringify(invalid), /Exact tag filters/);
+assert.match(JSON.stringify(invalid), /Whole-name tag filters/);
 const missing = await browse("search", { collection: "NONE2345" });
 assert.equal(missing.result.isError, true);
 assert.equal(missing.result.structuredContent.error, "zotero_404");

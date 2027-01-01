@@ -50,7 +50,14 @@ Subcollections are excluded. Text search defaults to `titleCreatorYear`.
 Use `everything` to include indexed full text. Omit `query` when browsing
 without text. Supplied queries must be nonblank and at most 250 characters.
 
-Pass 1–30 exact tag names of up to 100 characters each. Enter a leading
+`list_tags` searches for a literal substring. For example, `{"query":"100%"}`
+requires the percent sign. Underscores and backslashes are literal too.
+
+For `search`, pass 1–30 whole tag names of up to 100 characters each.
+Zotero ignores case and accents when comparing names, so `résumé` can
+match `resume` but a fragment like `rés` cannot match `résumé`.
+
+Enter a leading
 hyphen literally. Research Shelf escapes it for [Zotero’s search syntax](https://www.zotero.org/support/dev/web_api/v3/basics#searching).
 Names containing `||`, beginning with `\-`, or containing control characters
 or surrounding whitespace are rejected to avoid changing filter meaning.
