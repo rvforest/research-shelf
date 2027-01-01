@@ -2,7 +2,7 @@
 
 Research Shelf connects an AI assistant to a personal Zotero library through the Model Context Protocol (MCP). Search your references, look up a paper’s abstract and tags, or save a reference by DOI, arXiv ID or supplied bibliographic metadata.
 
-It is designed for one user and one personal Zotero library. The supported tools search and read library metadata, and import papers by DOI or arXiv ID. Imports stop safely when the duplicate check cannot establish that an item is absent, including when the library has more than 2,000 top-level records to scan.
+It is designed for one user and one personal Zotero library. Imports stop safely when the duplicate check cannot establish that an item is absent, including when the library has more than 2,000 top-level records to scan.
 
 ## Motivation
 
@@ -20,11 +20,41 @@ That workflow shaped the design for a private, single-user deployment.
 
 | Tool | Arguments | Result |
 | --- | --- | --- |
-| `search` | `query`, optional `limit` (1–50, default 10), `offset` (default 0), `mode` | One page of summaries, the total count and the next offset |
+| `list_collections` | Optional `limit`, `offset` | Flat `collections` array with `collection_key`, `name` and `parent_key` (null for roots) |
+| `list_tags` | Optional `query`, `limit`, `offset` | `tags` array of names, optionally filtered by substring |
+| `search` | Optional `query`, `mode`, `collection`, `tags`, `limit`, `offset` | `items` array of top-level bibliographic summaries |
 | `get` | `item_key` from a search result | Bibliographic metadata including abstract, identifiers and tags when available |
 | `add` | Exactly one of `identifier` or `record`, optional `collection` and `tags` | Creation or duplicate status, item key, title, Zotero link and metadata warnings |
 
-Search defaults to `titleCreatorYear`. Use `everything` for Zotero’s broader search, including indexed full text. Pass `next_offset` back as `offset` to read another page. A null offset marks the end.
+### Browsing the library
+
+Each list or search call reads one page. Choose a `limit` of 1–50 (default 10)
+and an `offset` of 0–1,000,000 (default 0). Each result includes `total` and
+`next_offset`. Pass the latter back as `offset` with the same filters until it
+is null. A parent collection can appear on a different page.
+
+Call `search` with `{}` to browse, or with `{"tags":["to-read"]}` to find items
+by tag alone. For a more specific search, use a key from `list_collections`
+and names from `list_tags`. For example, these arguments select items filed
+directly in the given collection that match “telescope” and carry both tags.
+
+```json
+{
+  "query": "telescope",
+  "collection": "COLL2345",
+  "tags": ["example", "-review"]
+}
+```
+
+Subcollections are excluded. Text search defaults to `titleCreatorYear`.
+Use `everything` to include indexed full text. Omit `query` when browsing
+without text. Supplied queries must be nonblank and at most 250 characters.
+
+Pass 1–30 exact tag names of up to 100 characters each. Enter a leading
+hyphen literally. Research Shelf escapes it for [Zotero’s search syntax](https://www.zotero.org/support/dev/web_api/v3/basics#searching).
+Names containing `||`, beginning with `\-`, or containing control characters
+or surrounding whitespace are rejected to avoid changing filter meaning.
+These limits apply to search filters. Listing tags can still return those names.
 
 ### Saving papers
 

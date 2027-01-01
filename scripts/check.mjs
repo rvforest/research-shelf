@@ -97,7 +97,7 @@ for (const [method, params, expected] of [
   else if (method === "tools/list")
     assert.deepEqual(
       result.tools.map((t) => t.name),
-      ["search", "get", "add"],
+      ["search", "list_collections", "list_tags", "get", "add"],
     );
   else if (simulateTimeout) {
     assert.equal(result.isError, true);
@@ -132,6 +132,31 @@ simulateTimeout = false;
 const {
   result: { tools },
 } = await rpc("tools/list", {});
+for (const name of ["search", "list_collections", "list_tags"]) {
+  const tool = tools.find((t) => t.name === name);
+  assert.equal(tool.annotations.readOnlyHint, true);
+  assert.equal(tool.inputSchema.required?.length ?? 0, 0);
+  const { result } = await rpc("tools/call", { name, arguments: {} });
+  assert.equal(result.structuredContent.source, "synthetic_fixture");
+  assert.equal(result.structuredContent.total, name === "search" ? 1 : 2);
+}
+const browse = (name, args) => rpc("tools/call", { name, arguments: args });
+const child = await browse("list_collections", { offset: 1 });
+const collection = child.result.structuredContent.collections[0].collection_key;
+const matches = await browse("list_tags", { query: "view" });
+assert.deepEqual(matches.result.structuredContent.tags, ["-review"]);
+const filtered = await browse("search", {
+  collection,
+  tags: ["example", "-review"],
+});
+assert.equal(filtered.result.structuredContent.items[0].item_key, "TEST2345");
+const invalid = await browse("search", { tags: ["one || two"] });
+assert.ok(invalid.error?.code === -32602 || invalid.result?.isError);
+assert.match(JSON.stringify(invalid), /Exact tag filters/);
+const missing = await browse("search", { collection: "NONE2345" });
+assert.equal(missing.result.isError, true);
+assert.equal(missing.result.structuredContent.error, "zotero_404");
+
 const schema = tools.find((t) => t.name === "add").inputSchema;
 assert.ok(schema.properties.record && schema.properties.identifier);
 const record = {

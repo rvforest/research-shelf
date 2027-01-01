@@ -18,10 +18,12 @@ test("personal scope and explicit page", async () => {
     assert.equal(init?.redirect, "error");
     if (String(url).endsWith("/keys/current"))
       return Response.json({ userID: 7, access: { user: { library: true } } });
-    assert.match(
-      String(url),
-      /users\/7\/items\/top.*qmode=everything&limit=1&start=3/,
-    );
+    const { pathname, searchParams } = new URL(String(url));
+    assert.equal(pathname, "/users/7/items/top");
+    assert.equal(searchParams.get("q"), "t");
+    assert.equal(searchParams.get("qmode"), "everything");
+    assert.equal(searchParams.get("limit"), "1");
+    assert.equal(searchParams.get("start"), "3");
     return Response.json(
       [{ key: "TEST2345", data: { title: "t", itemType: "book" } }],
       {

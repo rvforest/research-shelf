@@ -13,18 +13,44 @@ export const fixture: Client = {
         itemType: "journalArticle",
         date: "2025",
         creators: [{ name: "Fixture Lab", creatorType: "author" }],
-        tags: [{ tag: "example" }],
+        collections: ["COLL2345"],
+        tags: [{ tag: "example" }, { tag: "-review" }],
         abstractNote: "Synthetic data only.",
       },
     };
     if (path === "/items/" + row.key) return Response.json(row);
-    if (!path.startsWith("/items/top?")) throw new Failure("zotero_404");
-    const p = new URLSearchParams(path.split("?")[1]);
-    const hit = JSON.stringify(row.data)
-      .toLowerCase()
-      .includes((p.get("q") ?? "").toLowerCase());
-    return Response.json(hit && p.get("start") === "0" ? [row] : [], {
-      headers: { "Total-Results": hit ? "1" : "0" },
-    });
+    const { pathname, searchParams: p } = new URL(path, "https://example.org");
+    const start = Number(p.get("start"));
+    const q = (p.get("q") ?? "").toLowerCase();
+    function page(rows: unknown[]) {
+      return Response.json(rows.slice(start, start + Number(p.get("limit"))), {
+        headers: { "Total-Results": String(rows.length) },
+      });
+    }
+    const collections = [
+      { key: "ROOT2345", data: { name: "Science", parentCollection: false } },
+      {
+        key: "COLL2345",
+        data: { name: "Astronomy", parentCollection: "ROOT2345" },
+      },
+    ];
+    if (pathname === "/collections") return page(collections);
+    if (pathname === "/tags")
+      return page(
+        row.data.tags.filter(({ tag }) => tag.toLowerCase().includes(q)),
+      );
+    const selected = collections.find(
+      ({ key }) => pathname === "/collections/" + key + "/items/top",
+    );
+    if (!selected && pathname !== "/items/top") throw new Failure("zotero_404");
+    const hit =
+      (!selected || row.data.collections.includes(selected.key)) &&
+      p
+        .getAll("tag")
+        .every((value) =>
+          row.data.tags.some(({ tag }) => tag === value.replace(/^\\-/, "-")),
+        ) &&
+      JSON.stringify(row.data).toLowerCase().includes(q);
+    return page(hit ? [row] : []);
   },
 };
