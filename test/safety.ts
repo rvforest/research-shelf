@@ -1,3 +1,4 @@
+import { resolver } from "../src/metadata/resolver.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { add } from "../src/operations/add.ts";
@@ -5,10 +6,11 @@ import { client } from "../src/zotero/client.ts";
 import { search } from "../src/operations/search.ts";
 
 const identifier = "10.1234/paper";
-const metadata = async () =>
+const metadata = resolver(async () =>
   Response.json({
     message: { DOI: identifier, type: "journal-article", title: ["Paper"] },
-  });
+  }),
+);
 const row = (n: number) => ({
   key: "TEST" + String(n).padStart(4, "0"),
   data: { itemType: "book", title: "Sample" },
@@ -47,7 +49,7 @@ for (const total of ["", " ", "-1", "0x0", "0.0", "0e0", "9007199254740992"]) {
   });
 }
 for (const [name, second, code] of [
-  ["version changes", page([row(1)], "2", "2"), "conflict"],
+  ["version changes", page([row(1)], "2", "2"), "library_changed"],
   ["total changes", page([], "1"), "invalid_page"],
   ["empty intermediate page", page([], "2"), "duplicate_check_incomplete"],
   ["repeated page", page([row(0)], "2"), "invalid_page"],
@@ -86,8 +88,8 @@ for (const total of [2000, 2001]) {
   });
 }
 for (const [status, reason] of [
-  [412, "conflict"],
-  [429, "zotero_429"],
+  [412, "library_changed"],
+  [429, "rate_limited"],
   [408, "write_unknown_recheck"],
   [503, "write_unknown_recheck"],
 ] as const) {
@@ -103,14 +105,18 @@ for (const [status, reason] of [
 test("malformed provider metadata never reaches Zotero", async () => {
   const { c, writes } = await setup(() => page([], "0"));
   await assert.rejects(
-    add(c, { identifier }, async () =>
-      Response.json({
-        message: {
-          DOI: identifier,
-          type: "journal-article",
-          title: "not an array",
-        },
-      }),
+    add(
+      c,
+      { identifier },
+      resolver(async () =>
+        Response.json({
+          message: {
+            DOI: identifier,
+            type: "journal-article",
+            title: "not an array",
+          },
+        }),
+      ),
     ),
     /invalid_metadata/,
   );
@@ -173,12 +179,16 @@ test("invalid Atom responses and wrong arXiv revisions do not create records", a
     ],
   ] as const) {
     await assert.rejects(
-      add(c, { identifier: "2401.12345v2" }, async (url, init) => {
-        assert.equal(new URL(String(url)).hostname, "export.arxiv.org");
-        assert.equal(init?.redirect, "error");
-        assert.equal(init?.headers, undefined);
-        return new Response(xml);
-      }),
+      add(
+        c,
+        { identifier: "2401.12345v2" },
+        resolver(async (url, init) => {
+          assert.equal(new URL(String(url)).hostname, "export.arxiv.org");
+          assert.equal(init?.redirect, "error");
+          assert.equal(init?.headers, undefined);
+          return new Response(xml);
+        }),
+      ),
       reason,
     );
   }
@@ -196,7 +206,7 @@ test("a matching URL on the first page cannot mask a later library conflict", as
       ? page([row(1)], "2", "2")
       : page([{ key: "TEST2345", data: record }], "2"),
   );
-  await assert.rejects(add(c, { record }, metadata), /conflict/);
+  await assert.rejects(add(c, { record }, metadata), /library_changed/);
   assert.equal(writes(), 0);
 });
 test("reject malformed duplicate pages before an explicit create", async () => {
@@ -206,4 +216,56 @@ test("reject malformed duplicate pages before an explicit create", async () => {
   );
   await assert.rejects(add(c, { record }, metadata), /invalid_page/);
   assert.equal(writes(), 0);
+});
+
+test("definite rejection and transport failure each send one create", async () => {
+  for (const [post, reason] of [
+    [() => Response.json({ failed: { 0: { code: 400 } } }), /item_rejected/],
+    [
+      () => {
+        throw Error();
+      },
+      /write_unknown_recheck/,
+    ],
+    [
+      () => Response.json({ successful: { 0: { key: "bad" } } }),
+      /write_unknown_recheck/,
+    ],
+  ] as const) {
+    const { c, writes } = await setup(() => page([], "0"), post);
+    await assert.rejects(
+      add(
+        c,
+        { record: { itemType: "report", title: "Paper", DOI: identifier } },
+        metadata,
+      ),
+      reason,
+    );
+    assert.equal(writes(), 1);
+  }
+});
+test("provider throttling prevents creation", async () => {
+  const { c, writes } = await setup(() => page([], "0"));
+  await assert.rejects(
+    add(
+      c,
+      { identifier },
+      resolver(async () => new Response(null, { status: 429 })),
+    ),
+    /rate_limited/,
+  );
+  assert.equal(writes(), 0);
+});
+test("arXiv preserves requested revision", async () => {
+  const resolve = resolver(
+    async () =>
+      new Response(
+        "<feed><entry><title>New</title><id>http://arxiv.org/abs/2401.12345v2</id></entry></feed>",
+      ),
+  );
+  assert.equal(
+    (await resolve({ kind: "arxiv", value: "2401.12345", revision: "v2" }))
+      .archiveID,
+    "2401.12345v2",
+  );
 });

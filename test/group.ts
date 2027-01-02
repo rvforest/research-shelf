@@ -110,9 +110,12 @@ test("missing, denied, wrong or wildcard grants cannot select a group", async ()
     "19",
   );
   assert.equal(c.canAdd, false);
-  assert.throws(
-    () => c.request("/items", { data: {}, version: "42" }),
-    /read_only/,
+  await assert.rejects(
+    c.createItem(
+      { record: { itemType: "book", title: "Example" }, tags: [] },
+      "42",
+    ),
+    /write_scope_required/,
   );
 });
 

@@ -1,6 +1,5 @@
 import { known, type ID } from "./identifiers.ts";
-import type { ItemData } from "../zotero/schemas.ts";
-import { Failure } from "../response.ts";
+import { isBibliographic, type BibliographicRecord } from "./model.ts";
 
 /** Comparison only. Preserve reserved escapes, fragments, query order and path case. */
 export function canonicalUrl(value: string): string | undefined {
@@ -36,11 +35,23 @@ export function conflicting(ids: ID[]): boolean {
   return false;
 }
 
-type Match = "different" | "same";
+export type Match =
+  | { kind: "different" }
+  | { kind: "same" }
+  | { kind: "conflict" }
+  | { kind: "revision_mismatch"; requested: string; existing: string[] };
+export function recordIdentity(data: BibliographicRecord): Identity {
+  return {
+    kind: "record",
+    itemType: data.itemType,
+    ids: known(data),
+    url: data.url ? canonicalUrl(data.url) : undefined,
+  };
+}
+
 /** A shared web address cannot override a disagreement between strong IDs. */
-export function compare(wanted: Identity, data: ItemData): Match {
-  if (["attachment", "note", "annotation"].includes(data.itemType))
-    return "different";
+export function compare(wanted: Identity, data: BibliographicRecord): Match {
+  if (!isBibliographic(data.itemType)) return { kind: "different" };
   const saved = known(data);
   const shared = wanted.ids.some((a) =>
     saved.some((b) => a.kind === b.kind && a.value === b.value),
@@ -50,14 +61,28 @@ export function compare(wanted: Identity, data: ItemData): Match {
     wanted.url !== undefined &&
     data.url &&
     wanted.url === canonicalUrl(data.url);
-  if (!shared && !sameUrl) return "different";
-  if (wanted.kind === "identifier") return "same";
+  if (!shared && !sameUrl) return { kind: "different" };
   if (
-    (wanted.itemType === "preprint" && data.itemType === "journalArticle") ||
-    (wanted.itemType === "journalArticle" && data.itemType === "preprint") ||
-    conflicting([...wanted.ids, ...saved]) ||
-    (!shared && wanted.ids.length && saved.length)
+    wanted.kind === "record" &&
+    ((wanted.itemType === "preprint" && data.itemType === "journalArticle") ||
+      (wanted.itemType === "journalArticle" && data.itemType === "preprint") ||
+      conflicting([...wanted.ids, ...saved]) ||
+      (!shared && wanted.ids.length && saved.length))
   )
-    throw new Failure("identifier_conflict");
-  return "same";
+    return { kind: "conflict" };
+  const requested = wanted.ids.find((id) => id.kind === "arxiv" && id.revision);
+  const existing = saved.flatMap((id) =>
+    id.kind === "arxiv" && id.revision ? [id.revision] : [],
+  );
+  if (
+    requested?.kind === "arxiv" &&
+    requested.revision &&
+    (!existing.length || existing.some((v) => v !== requested.revision))
+  )
+    return {
+      kind: "revision_mismatch",
+      requested: requested.revision,
+      existing,
+    };
+  return { kind: "same" };
 }

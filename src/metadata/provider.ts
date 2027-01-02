@@ -1,4 +1,4 @@
-import { Failure } from "../response.ts";
+import { Failure } from "../errors.ts";
 
 export const clean = (v: unknown): string =>
   typeof v === "string"
@@ -19,7 +19,11 @@ export async function fetchMetadata(
   });
   if (!r.ok)
     throw new Failure(
-      "metadata_" + r.status,
+      r.status === 429
+        ? "rate_limited"
+        : r.status === 404
+          ? "metadata_not_found"
+          : "metadata_failure",
       Number(r.headers.get("retry-after")) || undefined,
     );
   return r;

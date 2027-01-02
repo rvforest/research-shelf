@@ -1,65 +1,70 @@
-import { Failure } from "../response.ts";
-import type { Client } from "../zotero/client.ts";
+import { Failure } from "../errors.ts";
+import type { Library, Pagination } from "../operations/library.ts";
 
 // Approximate Zotero's Unicode collation for whole tag names in this fixture.
 const tagNames = new Intl.Collator("en", { sensitivity: "base" });
 
 /** Synthetic read-only library for credential-free deployments and tests. */
-export const fixture: Client = {
-  library: { id: "fixture" },
-  async request(path, w) {
-    if (w) throw new Failure("read_only");
-    const row = {
-      key: "TEST2345",
-      data: {
-        title: "Synthetic telescope observations",
-        itemType: "journalArticle",
-        date: "2025",
-        creators: [{ name: "Fixture Lab", creatorType: "author" }],
-        collections: ["COLL2345"],
-        tags: [{ tag: "example" }, { tag: "-review" }, { tag: "100%_ready" }],
-        abstractNote: "Synthetic data only.",
-      },
-    };
-    if (path === "/items/" + row.key) return Response.json(row);
-    const { pathname, searchParams: p } = new URL(path, "https://example.org");
-    const start = Number(p.get("start"));
-    const q = (p.get("q") ?? "").toLowerCase();
-    function page(rows: unknown[]) {
-      return Response.json(rows.slice(start, start + Number(p.get("limit"))), {
-        headers: { "Total-Results": String(rows.length) },
-      });
-    }
-    const collections = [
-      { key: "ROOT2345", data: { name: "Science", parentCollection: false } },
-      {
-        key: "COLL2345",
-        data: { name: "Astronomy", parentCollection: "ROOT2345" },
-      },
-    ];
-    if (pathname === "/collections") return page(collections);
-    if (pathname === "/tags") {
-      // Decode the subset of LIKE patterns produced by listTags.
-      const literal = q === "0%" ? "0" : q.replace(/\\([\\%_])/g, "$1");
-      return page(
-        row.data.tags.filter(({ tag }) => tag.toLowerCase().includes(literal)),
-      );
-    }
-    const selected = collections.find(
-      ({ key }) => pathname === "/collections/" + key + "/items/top",
+export const fixture: Library = {
+  canAdd: false,
+  itemLink: (key) => "https://example.org/items/" + key,
+  async getItem(key) {
+    const row = sample();
+    if (key !== row.key) throw new Failure("not_found");
+    return row;
+  },
+  async listCollections(args) {
+    return page(collections, args);
+  },
+  async listTags(args) {
+    const q = args.query?.toLowerCase() ?? "";
+    return page(
+      sample()
+        .data.tags.map((t) => t.tag)
+        .filter((t) => t.toLowerCase().includes(q)),
+      args,
     );
-    if (!selected && pathname !== "/items/top") throw new Failure("zotero_404");
+  },
+  async searchItems(args) {
+    const row = sample();
+    const { collection, tags, query } = args;
+    if (collection && !collections.some((c) => c.key === collection))
+      throw new Failure("not_found");
     const hit =
-      (!selected || row.data.collections.includes(selected.key)) &&
-      p
-        .getAll("tag")
-        .every((value) =>
-          row.data.tags.some(
-            ({ tag }) =>
-              tagNames.compare(tag, value.replace(/^\\-/, "-")) === 0,
-          ),
-        ) &&
-      JSON.stringify(row.data).toLowerCase().includes(q);
-    return page(hit ? [row] : []);
+      (!collection || row.data.collections.includes(collection)) &&
+      (tags ?? []).every((value) =>
+        row.data.tags.some(({ tag }) => tagNames.compare(tag, value) === 0),
+      ) &&
+      JSON.stringify(row.data)
+        .toLowerCase()
+        .includes(query?.toLowerCase() ?? "");
+    return page(hit ? [row] : [], args);
+  },
+  async scanItems(args) {
+    return { ...page([sample()], args), version: "1" };
+  },
+  async createItem() {
+    throw new Failure("write_scope_required");
   },
 };
+function page<T>(rows: T[], { offset, limit }: Pagination) {
+  return { rows: rows.slice(offset, offset + limit), total: rows.length };
+}
+const collections = [
+  { key: "ROOT2345", name: "Science", parentKey: null },
+  { key: "COLL2345", name: "Astronomy", parentKey: "ROOT2345" },
+];
+function sample() {
+  return {
+    key: "TEST2345",
+    data: {
+      title: "Synthetic telescope observations",
+      itemType: "journalArticle",
+      date: "2025",
+      creators: [{ name: "Fixture Lab", creatorType: "author" }],
+      collections: ["COLL2345"],
+      tags: [{ tag: "example" }, { tag: "-review" }, { tag: "100%_ready" }],
+      abstractNote: "Synthetic data only.",
+    },
+  };
+}

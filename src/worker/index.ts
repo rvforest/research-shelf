@@ -1,5 +1,6 @@
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { createServer } from "../mcp/server.ts";
+import { resolver } from "../metadata/resolver.ts";
 import { client } from "../zotero/client.ts";
 import { fixture } from "../fixtures/library.ts";
 
@@ -24,7 +25,7 @@ export default {
           token
             ? client(token, fetch, env.ZOTERO_GROUP_ID)
             : Promise.resolve(fixture),
-        send: fetch,
+        resolve: resolver(fetch),
       }),
     ).fetch(req);
   },

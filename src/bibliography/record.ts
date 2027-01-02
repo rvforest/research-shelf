@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { bibliographicTypes } from "./types.generated.ts";
-import type { ItemData } from "./schemas.ts";
-import { known, parse, isArxivRepository } from "../metadata/identifiers.ts";
-import { canonicalUrl, conflicting } from "../metadata/identity.ts";
+import type { BibliographicRecord } from "./model.ts";
+import { known, parse, isArxivRepository } from "./identifiers.ts";
+import { canonicalUrl, conflicting } from "./identity.ts";
 
 const text = z
   .string()
@@ -21,8 +21,9 @@ const types = new Map<
 >(Object.entries(bibliographicTypes));
 
 /** Zotero uses caseName, subject and nameOfAct as type-specific titles. */
-export function titleOf(data: ItemData): string | undefined {
-  const title = data[types.get(data.itemType)?.title ?? "title"];
+export function titleOf(data: BibliographicRecord): string | undefined {
+  const values: Record<string, unknown> = data;
+  const title = values[types.get(data.itemType)?.title ?? "title"];
   return typeof title === "string" ? title : undefined;
 }
 function validId(raw: string, kind: "doi" | "arxiv"): boolean {
@@ -109,15 +110,18 @@ export const record = z
       issue("itemType", "Conflicting identifiers or revisions");
   });
 
-/** Copy only schema-listed fields, even if an untrusted input contains control fields. */
-export function bibliographicData(value: z.output<typeof record>): ItemData {
+/** Copy only schema-listed fields, discarding upstream control fields. */
+export function bibliographicData(
+  value: BibliographicRecord,
+): BibliographicRecord {
   const { itemType, creators } = value;
-  const data: ItemData = { itemType };
+  const data: BibliographicRecord = { itemType };
+  const output: Record<string, unknown> = data;
   const values: Record<string, unknown> = value;
   if (creators) data.creators = creators;
   for (const name of types.get(itemType)?.fields ?? []) {
     const field = values[name];
-    if (typeof field === "string") data[name] = field;
+    if (typeof field === "string") output[name] = field;
   }
   return data;
 }

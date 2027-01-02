@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { add, input } from "../src/operations/add.ts";
-import { canonicalUrl } from "../src/metadata/identity.ts";
-import { bibliographicTypes } from "../src/zotero/types.generated.ts";
-import type { Client } from "../src/zotero/client.ts";
+import { canonicalUrl } from "../src/bibliography/identity.ts";
+import { bibliographicTypes } from "../src/bibliography/types.generated.ts";
+import { library } from "./library.ts";
 
 const url = "https://Example.org:443/articles/../%7epost?q=1#part";
 const blog = {
@@ -27,31 +27,6 @@ const preprint = {
 const noProvider = async () => {
   throw Error("unexpected external request");
 };
-function library(initial: object[] = [], reply?: unknown) {
-  const rows = initial.map((data, i) => ({ key: "TEST000" + i, data }));
-  let writes = 0;
-  const c: Client = {
-    library: { id: "7" },
-    async request(path, write) {
-      if (write) {
-        writes++;
-        assert.equal(path, "/items");
-        assert.equal(write.version, "8");
-        const key = "TEST000" + rows.length;
-        rows.push({ key, data: write.data });
-        return Response.json(reply ?? { successful: { 0: { key } } });
-      }
-      assert.match(path, /^\/items\/top\?/);
-      return Response.json(rows, {
-        headers: {
-          "Last-Modified-Version": "8",
-          "Total-Results": String(rows.length),
-        },
-      });
-    },
-  };
-  return { rows, writes: () => writes, c };
-}
 test("record imports preserve supplied fields and placement without URL fetches", async () => {
   const { c, rows, writes } = library();
   const record = {
@@ -273,15 +248,6 @@ test("ambiguous and conflicting identities stop without a write", async () => {
     assert.equal(writes(), 0);
   }
 });
-test("malformed write reply does not lead to a second POST", async () => {
-  const { c, writes } = library([], { successful: { 0: { key: "bad" } } });
-  await assert.rejects(
-    add(c, { record: blog }, noProvider),
-    /write_unknown_recheck/,
-  );
-  assert.equal(writes(), 1);
-});
-
 test("a preprint and journal article sharing only a URL are not interchangeable", async () => {
   const { c, writes } = library([{ ...preprint, url }]);
   await assert.rejects(

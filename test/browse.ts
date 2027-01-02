@@ -193,7 +193,7 @@ test("reject malformed provider rows, incomplete pages and inconsistent totals",
 
 test("missing collection and rate limits propagate without fallback or retries", async () => {
   const { c, urls } = await mock(() => new Response(null, { status: 404 }));
-  await assert.rejects(search(c, { collection: "NONE2345" }), /zotero_404/);
+  await assert.rejects(search(c, { collection: "NONE2345" }), /not_found/);
   assert.equal(urls.length, 1);
   for (const read of [listCollections, listTags]) {
     const limited = await mock(
@@ -201,7 +201,7 @@ test("missing collection and rate limits propagate without fallback or retries",
         new Response(null, { status: 429, headers: { "Retry-After": "42" } }),
     );
     await assert.rejects(read(limited.c, {}), {
-      message: "zotero_429",
+      message: "rate_limited",
       retry: 42,
     });
     assert.equal(limited.urls.length, 1);
