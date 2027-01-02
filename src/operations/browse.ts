@@ -66,11 +66,32 @@ function tagSubstring(query: string): string {
 export async function listTags(
   c: Client,
   input: z.input<typeof tagQuery>,
-): Promise<PageInfo & { tags: string[] }> {
+): Promise<Omit<PageInfo, "total"> & { tags: string[]; total: number | null }> {
   const args = tagQuery.parse(input);
   const params = new URLSearchParams(
     args.query ? { q: tagSubstring(args.query), qmode: "contains" } : {},
   );
-  const { rows, ...info } = await page(c, "/tags", args, tag, params);
-  return { tags: rows.map((row) => row.tag), ...info };
+  const { limit, offset } = args;
+  params.set("limit", String(limit));
+  params.set("start", String(offset));
+  const { rows, total } = await decodePage(
+    await c.request("/tags?" + params),
+    offset,
+    limit,
+    tag,
+    { allowUndercount: true },
+  );
+  if (!rows.length && offset < total) throw new Failure("invalid_page");
+  const tags = rows.map((row) => row.tag);
+  const next = offset + rows.length;
+  if (rows.length === limit && next >= total) {
+    // The reported count can be low even when this page fits it exactly.
+    return { tags, total: null, next_offset: next };
+  }
+  if (next > total) {
+    // A short nonempty page establishes the end. An empty page beyond the
+    // reported total cannot tell us where the last tag was.
+    return { tags, total: rows.length ? next : null, next_offset: null };
+  }
+  return { tags, total, next_offset: next < total ? next : null };
 }
