@@ -2,13 +2,15 @@ import { z } from "zod";
 import { Failure, decode } from "../response.ts";
 
 export const key = z.string().regex(/^[A-Z0-9]{8}$/);
+export const libraryGrant = z.object({
+  library: z.literal(true),
+  write: z.boolean().optional(),
+});
 export const keyInfo = z.object({
   userID: z.number().int().positive(),
   access: z.object({
-    user: z.object({
-      library: z.literal(true),
-      write: z.boolean().optional(),
-    }),
+    user: z.unknown().optional(),
+    groups: z.unknown().optional(),
   }),
 });
 const creator = z.looseObject({

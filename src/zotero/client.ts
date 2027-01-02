@@ -1,14 +1,28 @@
 import { Failure, decode } from "../response.ts";
-import { keyInfo } from "./schemas.ts";
+import { keyInfo, libraryGrant } from "./schemas.ts";
+
+import { z } from "zod";
+
+const groupGrants = z.record(z.string(), z.unknown());
+export type Library = { id: string; kind?: "group" };
 
 type CreateRequest = { data: object; version: string };
 export type Client = {
   canAdd?: boolean;
-  library: { id: string };
+  library: Library;
   request: (path: string, write?: CreateRequest) => Promise<Response>;
 };
-/** Resolve a personal library from the key. Backoff applies within this invocation. */
-export async function client(token: string, send = fetch): Promise<Client> {
+/** Resolve one library from deployment configuration and scoped key grants. */
+export async function client(
+  token: string,
+  send = fetch,
+  groupID?: string,
+): Promise<Client> {
+  if (
+    groupID !== undefined &&
+    (!/^[1-9][0-9]*$/.test(groupID) || !Number.isSafeInteger(Number(groupID)))
+  )
+    throw new Failure("invalid_group_id");
   let until = 0;
   async function call(path: string, write?: CreateRequest) {
     if (Date.now() < until)
@@ -49,22 +63,41 @@ export async function client(token: string, send = fetch): Promise<Client> {
   const info = await decode(
     await call("/keys/current"),
     keyInfo,
-    "personal_library_required",
+    groupID === undefined
+      ? "personal_library_required"
+      : "group_library_required",
   );
   const { userID, access } = info;
+  const groups = groupGrants.safeParse(access.groups);
+  const grant = libraryGrant.safeParse(
+    groupID === undefined ? access.user : groups.data?.[groupID],
+  );
+  if (!grant.success)
+    throw new Failure(
+      groupID === undefined
+        ? "personal_library_required"
+        : "group_library_required",
+    );
+  const library: Library =
+    groupID === undefined
+      ? { id: String(userID) }
+      : { id: groupID, kind: "group" };
+  const prefix =
+    (library.kind === "group" ? "/groups/" : "/users/") + library.id;
+  const canAdd = grant.data.write === true;
   return {
-    library: { id: String(userID) },
-    canAdd: access.user.write === true,
+    library,
+    canAdd,
     request: (p, w) => {
       if (
         w &&
-        (access.user.write !== true ||
+        (!canAdd ||
           p !== "/items" ||
           "key" in w.data ||
           !/^\d+$/.test(w.version))
       )
         throw new Failure("read_only");
-      return call("/users/" + userID + p, w);
+      return call(prefix + p, w);
     },
   };
 }

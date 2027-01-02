@@ -1,8 +1,8 @@
 # Research Shelf
 
-Research Shelf connects an AI assistant to a personal Zotero library through the Model Context Protocol (MCP). Search your references, look up a paper’s abstract and tags, or save a reference by DOI, arXiv ID or supplied bibliographic metadata.
+Research Shelf connects an AI assistant to a Zotero library through the Model Context Protocol (MCP). Search your references, look up a paper’s abstract and tags, or save a reference by DOI, arXiv ID or supplied bibliographic metadata.
 
-It is designed for one user and one personal Zotero library. Imports stop safely when the duplicate check cannot establish that an item is absent, including when the library has more than 2,000 top-level records to scan.
+It is designed for one user and one Zotero library. Imports stop safely when the duplicate check cannot establish that an item is absent, including when the library has more than 2,000 top-level records to scan.
 
 ## Motivation
 
@@ -145,6 +145,15 @@ The checks verify formatting, run unit tests, type-check the Worker and tests, b
 The host must authenticate every request to the MCP endpoint before it reaches the server. Keep the deployment accessible only to its owner: anyone granted tool access could use the same Zotero key. The Worker has no separate login or per-user library isolation. In the included Worker, the endpoint is `POST /mcp`; another host may choose a different route.
 
 Store `ZOTERO_API_KEY` in managed secrets, never in source or deployment manifests. Use a dedicated key with personal library read access; grant write access only if imports are needed. The tool surface excludes updates and deletes, but a write-enabled key has broader permissions than the tools expose. Revoke the key if compromised.
+
+### Targeting a group library
+
+Leave `ZOTERO_GROUP_ID` unset for the key owner's personal library. To target
+one group, set it to the numeric group ID in the deployment environment.
+Use a dedicated `ZOTERO_API_KEY` with a grant for that specific group. Personal
+library access is optional. Grant write access only if the deployment needs
+imports. A missing group grant fails closed, even if the key grants personal
+access or access to all groups. Each deployment targets one fixed library.
 
 ### Tested deployment: ChatGPT Sites
 

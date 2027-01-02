@@ -63,7 +63,11 @@ globalThis.fetch = async (url, init) => {
   return Response.json({ successful: { 0: { key } } });
 };
 const paper = { name: "add", arguments: { identifier: "10.1234/example" } };
-async function rpc(method, params, useMockLibrary = params.name === "add") {
+async function rpc(
+  method,
+  params,
+  env = params.name === "add" ? { ZOTERO_API_KEY: "mock" } : {},
+) {
   const response = await worker.fetch(
     new Request("https://example.org/mcp", {
       method: "POST",
@@ -91,7 +95,7 @@ async function rpc(method, params, useMockLibrary = params.name === "add") {
         },
       }),
     }),
-    useMockLibrary ? { ZOTERO_API_KEY: "mock" } : {},
+    env,
   );
   const envelope = await response.json();
   assert.equal(response.status, 200);
@@ -188,7 +192,7 @@ assert.equal(missing.result.structuredContent.error, "zotero_404");
 const { result: undercount } = await rpc(
   "tools/call",
   { name: "list_tags", arguments: { limit: 5 } },
-  true,
+  { ZOTERO_API_KEY: "mock" },
 );
 assert.deepEqual(undercount.structuredContent, {
   source: "zotero",
@@ -259,3 +263,44 @@ assert.equal(conflict.result.structuredContent.error, "ambiguous_identity");
 assert.equal(posts, 3);
 assert.equal(metadataCalls, 2);
 assert.deepEqual(unexpected, []);
+
+const groupRequests = [];
+globalThis.fetch = async (url, init) => {
+  const { pathname } = new URL(url);
+  groupRequests.push(pathname);
+  assert.equal(init.method, "GET");
+  if (pathname === "/keys/current")
+    return Response.json({
+      userID: 7,
+      access: { user: [], groups: { 19: { library: true, write: false } } },
+    });
+  assert.equal(pathname, "/groups/19/tags");
+  return Response.json([{ tag: "group-fixture" }], {
+    headers: { "Total-Results": "1" },
+  });
+};
+const tagCall = { name: "list_tags", arguments: {} };
+const group = await rpc("tools/call", tagCall, {
+  ZOTERO_API_KEY: "mock",
+  ZOTERO_GROUP_ID: "19",
+});
+assert.deepEqual(group.result.structuredContent, {
+  source: "zotero",
+  can_add: false,
+  tags: ["group-fixture"],
+  total: 1,
+  next_offset: null,
+});
+const deniedGroup = await rpc("tools/call", tagCall, {
+  ZOTERO_API_KEY: "mock",
+  ZOTERO_GROUP_ID: "20",
+});
+assert.equal(
+  deniedGroup.result.structuredContent.error,
+  "group_library_required",
+);
+assert.deepEqual(groupRequests, [
+  "/keys/current",
+  "/groups/19/tags",
+  "/keys/current",
+]);
