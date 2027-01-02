@@ -14,7 +14,10 @@ const tagNames = z
       .string()
       .trim()
       .min(1)
-      .max(100)
+      .refine(
+        (value) => Array.from(value).length <= 255,
+        "Tag names cannot exceed 255 characters",
+      )
       .refine(
         (value) => !/[\u0000-\u001f\u007f]/.test(value),
         "Tag names cannot contain control characters",

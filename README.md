@@ -74,9 +74,9 @@ These limits apply to search filters. Listing tags can still return those names.
 
 Use `organize` to add or remove collection memberships or tags on one
 existing top-level bibliographic item. Use keys from `list_collections` and
-whole tag names. Tag names are case-sensitive for this tool. Supply at least
-one change, and put each name or key on only one side of the request. Omitted
-memberships and bibliographic fields stay as they are.
+whole tag names of up to 255 characters. Matching is case-sensitive. Supply
+at least one change, and put each name or key on only one side of the request.
+Omitted memberships and bibliographic fields stay as they are.
 
 ```json
 {

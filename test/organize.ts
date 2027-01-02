@@ -289,3 +289,27 @@ test("read-only keys and malformed item or collection responses block updates", 
   );
   assert.equal(calls.length, 3);
 });
+
+test("organize accepts Zotero's full tag length for adds and removals", async () => {
+  const { library, patches } = memory();
+  const maxLength = "📚".repeat(255);
+  await organize(library, { item_key, add_tags: [maxLength] });
+  const result = await organize(library, {
+    item_key,
+    remove_tags: [maxLength],
+  });
+  assert.equal(result.status, "updated");
+  assert.deepEqual(result.tags, ["Imported", "old"]);
+  assert.equal(patches.length, 2);
+
+  const tooLong = "a".repeat(256);
+  await assert.rejects(
+    organize(library, { item_key, add_tags: [tooLong] }),
+    /255 characters/,
+  );
+  await assert.rejects(
+    organize(library, { item_key, remove_tags: [tooLong] }),
+    /255 characters/,
+  );
+  assert.equal(patches.length, 2);
+});
