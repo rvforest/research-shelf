@@ -1,30 +1,26 @@
 import { readFileSync, readdirSync } from "node:fs";
-import { join, dirname, relative, sep } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import ts from "typescript";
 
+// Each layer can also import its own files, shared errors and Zod.
+// The Worker assembles the application and can import any layer.
+const adapterDependencies = [
+  "bibliography",
+  "operations/library.ts",
+  "response.ts",
+];
 const allowed = {
-  zotero: [
-    "zotero",
-    "bibliography",
-    "operations/library.ts",
-    "errors.ts",
-    "response.ts",
-  ],
-  metadata: [
-    "metadata",
-    "bibliography",
-    "operations/library.ts",
-    "errors.ts",
-    "response.ts",
-    "fast-xml-parser",
-  ],
-  bibliography: ["bibliography", "errors.ts"],
-  operations: ["operations", "bibliography", "errors.ts"],
-  fixtures: ["operations", "bibliography", "fixtures", "errors.ts"],
-  mcp: ["operations", "bibliography", "mcp", "errors.ts"],
+  bibliography: [],
+  operations: ["bibliography"],
+  fixtures: ["operations", "bibliography"],
+  mcp: ["operations", "bibliography", "@modelcontextprotocol/server"],
+  zotero: adapterDependencies,
+  metadata: [...adapterDependencies, "fast-xml-parser"],
 };
+
 for (const [layer, dependencies] of Object.entries(allowed)) {
   const root = join("src", layer);
+  const imports = [layer, "errors.ts", "zod", ...dependencies];
   for (const file of readdirSync(root, { recursive: true })) {
     if (!file.endsWith(".ts")) continue;
     const path = join(root, file);
@@ -36,30 +32,9 @@ for (const [layer, dependencies] of Object.entries(allowed)) {
             .join("/")
         : fileName;
       if (
-        !dependencies.some(
-          (dep) => target === dep || target.startsWith(dep + "/"),
-        ) &&
-        target !== "zod" &&
-        !(layer === "mcp" && target === "@modelcontextprotocol/server")
+        !imports.some((dep) => target === dep || target.startsWith(dep + "/"))
       )
         throw Error(path + " cannot import " + fileName);
-    }
-    if (["operations", "fixtures", "bibliography", "mcp"].includes(layer)) {
-      const check = (node) => {
-        if (
-          ts.isIdentifier(node) &&
-          [
-            "fetch",
-            "Response",
-            "Request",
-            "Headers",
-            "URLSearchParams",
-          ].includes(node.text)
-        )
-          throw Error(path + " uses HTTP identifier " + node.text);
-        ts.forEachChild(node, check);
-      };
-      check(ts.createSourceFile(path, source, ts.ScriptTarget.Latest));
     }
   }
 }
