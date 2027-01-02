@@ -14,9 +14,10 @@ Keep changes focused and preserve unrelated work.
 - Register tools and format MCP results in `src/mcp/`. Treat names, arguments,
   annotations, structured results and error codes as a public API.
 - Keep tool behavior in `src/operations/`, library requests and schemas in
-  `src/zotero/`, and identifiers and provider lookups in `src/metadata/`.
+  `src/zotero/`, provider lookups in `src/metadata/` and record and identity rules in
+  `src/bibliography/`.
   Inject clients and network calls. These modules must not import the Worker
-  or MCP adapter. See [ADR 0007](docs/adr/0007-source-boundaries.md).
+  or MCP adapter. See [ADR 0011](docs/adr/0011-typed-library.md).
 - Use standard Web APIs in the Worker. Keep Node-specific code in tests and
   build scripts. Keep credentials and request state out of module globals.
   Zotero owns persistent library data.

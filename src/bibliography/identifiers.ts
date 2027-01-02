@@ -1,5 +1,5 @@
-import { Failure } from "../response.ts";
-import type { ItemData } from "../zotero/schemas.ts";
+import { Failure } from "../errors.ts";
+import type { BibliographicRecord } from "./model.ts";
 
 export type ID =
   | { kind: "doi"; value: string }
@@ -27,7 +27,7 @@ export function parse(raw: string): ID {
   return { kind: "arxiv", value: m[1], revision: m[2] };
 }
 /** Extract recognized identifiers without requiring them on every item. */
-export function known(data: ItemData): ID[] {
+export function known(data: BibliographicRecord): ID[] {
   return [
     data.DOI,
     // An archive number from another repository is not an arXiv identity.

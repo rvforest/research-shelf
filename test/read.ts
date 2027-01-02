@@ -71,18 +71,20 @@ test("scope and create-only transport", async () => {
         new Headers(init?.headers).get("If-Unmodified-Since-Version"),
         "8",
       );
-      assert.deepEqual(JSON.parse(String(init?.body)), [{ title: "sample" }]);
+      assert.deepEqual(JSON.parse(String(init?.body)), [
+        { itemType: "book", title: "sample", tags: [], collections: [] },
+      ]);
       posts++;
-      return Response.json({});
+      return Response.json({ successful: { 0: { key: "TEST2345" } } });
     });
-    const body = { data: { title: "sample" }, version: "8" };
+    const record = { itemType: "book", title: "sample" };
+    const body = { record, tags: [] };
     assert.equal(c.canAdd, write);
-    assert.throws(() => c.request("/items/TEST2345", body));
-    assert.throws(() =>
-      c.request("/items", { ...body, data: { key: "TEST2345" } }),
-    );
-    if (write) await c.request("/items", body);
-    else assert.throws(() => c.request("/items", body));
+    const keyed = { ...record, key: "TEST2345" };
+    await assert.rejects(c.createItem({ ...body, record: keyed }, "8"));
+    await assert.rejects(c.createItem(body, "invalid"));
+    if (write) await c.createItem(body, "8");
+    else await assert.rejects(c.createItem(body, "8"));
     assert.equal(posts, Number(write));
   }
 });
@@ -104,10 +106,11 @@ test("require boolean permissions and matching bibliographic records", async () 
   ] as const) {
     await assert.rejects(
       get(
-        {
-          ...fixture,
-          request: async () => Response.json({ key, data: { itemType } }),
-        },
+        await client("mock", async (url) =>
+          String(url).endsWith("/keys/current")
+            ? Response.json({ userID: 7, access: { user: { library: true } } })
+            : Response.json({ key, data: { itemType } }),
+        ),
         "TEST2345",
       ),
       reason,

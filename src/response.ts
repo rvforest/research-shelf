@@ -1,18 +1,10 @@
 import type { z } from "zod";
-
-export class Failure extends Error {
-  retry?: number;
-  constructor(code: string, retry?: number) {
-    super(code);
-    this.retry = retry;
-  }
-}
-
+import { Failure, type ErrorCode } from "./errors.ts";
 /** Validate a JSON response without leaking provider payloads into errors. */
 export async function decode<T>(
   response: Response,
   schema: z.ZodType<T>,
-  code: string,
+  code: ErrorCode,
 ): Promise<T> {
   const raw: unknown = await response.json().catch(() => {
     throw new Failure(code);

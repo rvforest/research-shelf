@@ -1,7 +1,8 @@
 import { z } from "zod";
-import type { Client } from "../zotero/client.ts";
-import { item, key, type ItemData } from "../zotero/schemas.ts";
-import { page, pagination, textQuery, type PageInfo } from "./browse.ts";
+import type { Library } from "./library.ts";
+import { titleOf } from "../bibliography/record.ts";
+import { key, type BibliographicRecord } from "../bibliography/model.ts";
+import { pageInfo, pagination, textQuery, type PageInfo } from "./browse.ts";
 
 const literalTag = z
   .string()
@@ -23,37 +24,29 @@ export const query = pagination.extend({
   tags: z.array(literalTag).min(1).max(30).optional(),
 });
 type Summary = Pick<
-  ItemData,
+  BibliographicRecord,
   "title" | "creators" | "date" | "itemType" | "DOI" | "url"
 > & { item_key: string };
 export type SearchResult = PageInfo & { items: Summary[] };
 
 /** Combine text, direct collection membership and all literal tags on one page. */
 export async function search(
-  c: Client,
+  c: Library,
   input: z.input<typeof query>,
 ): Promise<SearchResult> {
   const args = query.parse(input);
-  const { collection, tags, query: q, mode: qmode } = args;
-  const path = collection
-    ? "/collections/" + collection + "/items/top"
-    : "/items/top";
-  const params = new URLSearchParams(q ? { q, qmode } : {});
-  params.set("itemType", "-attachment || note || annotation");
-  // Repeated tag parameters mean AND. A leading hyphen otherwise means NOT.
-  for (const tag of tags ?? [])
-    params.append("tag", tag.startsWith("-") ? "\\" + tag : tag);
-  const { rows, ...info } = await page(c, path, args, item, params);
-  const items = rows.map(
-    ({ key, data: { title, creators, date, itemType, DOI, url } }) => ({
+  const page = await c.searchItems(args);
+  const items = page.rows.map(({ key, data }) => {
+    const { creators, date, itemType, DOI, url } = data;
+    return {
       item_key: key,
-      title,
+      title: titleOf(data),
       creators,
       date,
       itemType,
       DOI,
       url,
-    }),
-  );
-  return { items, ...info };
+    };
+  });
+  return { items, ...pageInfo(page, args.offset) };
 }

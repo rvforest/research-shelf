@@ -1,8 +1,8 @@
 import { XMLParser, XMLValidator } from "fast-xml-parser";
 import { z } from "zod";
-import { Failure } from "../response.ts";
-import type { ItemData } from "../zotero/schemas.ts";
-import { parse, type ID } from "./identifiers.ts";
+import { Failure } from "../errors.ts";
+import type { BibliographicRecord } from "../bibliography/model.ts";
+import { parse, type ID } from "../bibliography/identifiers.ts";
 import { clean, fetchMetadata } from "./provider.ts";
 
 const author = z.object({ name: z.string() });
@@ -29,7 +29,7 @@ function entry(xml: string): z.infer<typeof atom>["feed"]["entry"] {
 export async function fromArxiv(
   id: Extract<ID, { kind: "arxiv" }>,
   send: typeof fetch,
-): Promise<ItemData> {
+): Promise<BibliographicRecord> {
   const encoded = encodeURIComponent(id.value + (id.revision || ""));
   const r = await fetchMetadata(
     "https://export.arxiv.org/api/query?id_list=" + encoded + "&max_results=1",

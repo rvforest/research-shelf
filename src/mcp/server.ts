@@ -1,8 +1,8 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { Failure } from "../response.ts";
-import type { Client } from "../zotero/client.ts";
-import { key } from "../zotero/schemas.ts";
+import { Failure } from "../errors.ts";
+import type { Library, ResolveMetadata } from "../operations/library.ts";
+import { key } from "../bibliography/model.ts";
 import {
   listCollections,
   listTags,
@@ -15,21 +15,21 @@ import { add, input } from "../operations/add.ts";
 
 type Dependencies = {
   source: "zotero" | "synthetic_fixture";
-  openLibrary: () => Promise<Client>;
-  send: typeof fetch;
+  openLibrary: () => Promise<Library>;
+  resolve: ResolveMetadata;
 };
 
 /** Register tools without contacting Zotero during MCP discovery. */
 export function createServer({
   source,
   openLibrary,
-  send,
+  resolve,
 }: Dependencies): McpServer {
   const server = new McpServer({
     name: "research-shelf",
-    version: "0.2.0",
+    version: "0.3.0",
   });
-  async function run(fn: (c: Client) => Promise<object>) {
+  async function run(fn: (c: Library) => Promise<object>) {
     let result: Record<string, unknown>,
       isError = false;
     try {
@@ -39,7 +39,7 @@ export function createServer({
       isError = true;
       result =
         e instanceof Failure
-          ? { error: e.message, retry_after_seconds: e.retry }
+          ? { error: e.code, retry_after_seconds: e.retry }
           : { error: "upstream_failure" };
     }
     return {
@@ -101,11 +101,7 @@ export function createServer({
         openWorldHint: true,
       },
     },
-    (args) =>
-      run((c) => {
-        if (!c.canAdd) throw new Failure("write_scope_required");
-        return add(c, args, send);
-      }),
+    (args) => run((c) => add(c, args, resolve)),
   );
   return server;
 }

@@ -1,7 +1,10 @@
 import { z } from "zod";
-import { Failure, decode } from "../response.ts";
+import { decode } from "../response.ts";
+import { Failure } from "../errors.ts";
 
-export const key = z.string().regex(/^[A-Z0-9]{8}$/);
+import { bibliographicTypes } from "../bibliography/types.generated.ts";
+import type { Page } from "../operations/library.ts";
+import { key } from "../bibliography/model.ts";
 export const libraryGrant = z.object({
   library: z.literal(true),
   write: z.boolean().optional(),
@@ -13,26 +16,34 @@ export const keyInfo = z.object({
     groups: z.unknown().optional(),
   }),
 });
-const creator = z.looseObject({
+const creator = z.object({
   creatorType: z.string(),
   name: z.string().optional(),
   firstName: z.string().optional(),
   lastName: z.string().optional(),
 });
 const text = z.string().optional();
-const data = z.looseObject({
+// Retain type-specific text (including title aliases), dropping server fields.
+const fields = Object.fromEntries(
+  Object.values(bibliographicTypes).flatMap((type) =>
+    type.fields.map((field) => [field, text]),
+  ),
+);
+const data = z.object({
+  ...fields,
   itemType: z.string().min(1),
   title: text,
   creators: z.array(creator).optional(),
   date: text,
   DOI: text,
   url: text,
+  repository: text,
   archiveID: text,
   extra: text,
   abstractNote: text,
-  tags: z.array(z.looseObject({ tag: z.string() })).optional(),
+  tags: z.array(z.object({ tag: z.string() })).optional(),
 });
-export type ItemData = z.infer<typeof data>;
+
 export const item = z.object({ key, data });
 const name = z.string().regex(/\S/);
 export const collection = z.object({
@@ -40,16 +51,6 @@ export const collection = z.object({
   data: z.object({ name, parentCollection: z.union([key, z.literal(false)]) }),
 });
 export const tag = z.object({ tag: name });
-
-type Page<T> = { rows: T[]; total: number };
-
-export function readPage(
-  response: Response,
-  start: number,
-  limit: number,
-): Promise<Page<z.infer<typeof item>>> {
-  return decodePage(response, start, limit, item);
-}
 
 /** Require a decimal count. An empty page past the last result is valid. */
 export async function decodePage<T>(

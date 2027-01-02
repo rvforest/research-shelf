@@ -129,6 +129,22 @@ Explicit records require a complete scan to establish a unique match.
 
 A journal DOI and an arXiv manuscript can coexist. The duplicate check reads up to 2,000 top-level records. If it reaches the limit without establishing absence, the import stops. Writes use a library version check. After a conflict or uncertain write result, check the library before retrying.
 
+### Results and errors
+
+Search summaries use the title for each record type, including a case’s
+`caseName`. The `get` tool returns the bibliographic fields listed for the
+item type, creators and tags. It omits server state such as versions and
+relations. New fields require a schema refresh.
+
+Version 0.3 replaces status-based errors such as `zotero_404` and
+`metadata_429` with named errors. A missing library resource returns
+`not_found` and missing provider metadata returns `metadata_not_found`.
+For `rate_limited`, wait for `retry_after_seconds` when supplied.
+Check permissions for `permission_denied` or `write_scope_required`.
+Other HTTP failures can return `library_failure` or `metadata_failure`.
+After `library_changed` (formerly `conflict`) or `write_unknown_recheck`,
+check the library before attempting another import.
+
 ## Build and test
 
 Use Node.js 24, npm and Bash. From the repository root, run
@@ -173,7 +189,7 @@ ChatGPT Sites provides authentication for the included Worker's `POST /mcp` rout
 
 ## Implementation
 
-The [Worker entry point](src/worker/index.ts) connects the [MCP server](src/mcp/server.ts) to ChatGPT Sites. The server uses the [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) to expose [library operations](src/operations/). Those operations use a [Zotero Web API v3 client](src/zotero/client.ts) and [metadata providers](src/metadata/) for Crossref and arXiv.
+The [Worker entry point](src/worker/index.ts) connects the [MCP server](src/mcp/server.ts) to ChatGPT Sites. The server uses the [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) to expose [library operations](src/operations/). Operations use [typed library and resolver interfaces](src/operations/library.ts). The [Zotero client](src/zotero/client.ts) and [metadata providers](src/metadata/) handle external requests. [Bibliography](src/bibliography/) owns record validation, titles and identity comparisons.
 
 Research Shelf implements its own Zotero client. The [architecture decision records](docs/adr/README.md) explain the design and its trade-offs.
 

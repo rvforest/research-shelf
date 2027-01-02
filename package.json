@@ -6,7 +6,7 @@
     "build": "bash scripts/build.sh",
     "validate": "node scripts/validate-artifact.mjs",
     "test": "node --test test/*.ts",
-    "check": "npm run format:check && npm test && npm run typecheck && npm run build && npm run validate && node scripts/check.mjs",
+    "check": "npm run format:check && node scripts/boundaries.mjs && npm test && npm run typecheck && npm run build && npm run validate && node scripts/check.mjs",
     "typecheck": "tsc && tsc -p tsconfig.test.json",
     "licenses": "node scripts/licenses.mjs",
     "licenses:check": "node scripts/licenses.mjs --check",

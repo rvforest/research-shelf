@@ -16,7 +16,7 @@ with a test in `test/`. Cover observable results, including what the server
 leaves unchanged after an error. For MCP changes, update
 [`scripts/check.mjs`](scripts/check.mjs) to exercise the bundled Worker.
 
-Before submitting code, run `npm run check`. It checks formatting, runs unit tests,
+Before submitting code, run `npm run check`. It checks formatting and [module boundaries](scripts/boundaries.mjs), runs unit tests,
 type-checks the Worker and tests, builds the bundle, validates the artifact and exercises MCP calls.
 The build also checks dependency notices. Format changed TypeScript and
 JavaScript files with the installed Prettier version. Run `npm run format:check`
@@ -74,7 +74,7 @@ To refresh intentionally, use a fresh or cached copy of the public schema.
 
 ```sh
 curl -fsS --compressed https://api.zotero.org/schema | node scripts/schema.mjs
-git diff -- src/zotero/types.generated.ts
+git diff -- src/bibliography/types.generated.ts
 npm run check
 ```
 

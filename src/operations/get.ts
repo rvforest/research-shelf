@@ -1,19 +1,23 @@
-import { Failure, decode } from "../response.ts";
-import type { Client } from "../zotero/client.ts";
-import { key, item, type ItemData } from "../zotero/schemas.ts";
+import { Failure } from "../errors.ts";
+import type { Library } from "./library.ts";
+import {
+  key,
+  isBibliographic,
+  type StoredItem,
+} from "../bibliography/model.ts";
+import { bibliographicData } from "../bibliography/record.ts";
 
-export type GetResult = { item_key: string; metadata: ItemData };
+export type GetResult = { item_key: string; metadata: StoredItem["data"] };
 
-/** Return bibliographic metadata only, preserving additional Zotero fields. */
-export async function get(c: Client, k: string): Promise<GetResult> {
-  const row = await decode(
-    await c.request("/items/" + key.parse(k)),
-    item,
-    "invalid_item",
-  );
-  if (row.key !== k) throw new Failure("invalid_item");
-  const { data } = row;
-  if (["attachment", "note", "annotation"].includes(data.itemType))
-    throw new Failure("unsupported_record");
-  return { item_key: k, metadata: data };
+/** Return bibliographic metadata only, including tags. */
+export async function get(c: Library, k: string): Promise<GetResult> {
+  const { data } = await c.getItem(key.parse(k));
+  if (!isBibliographic(data.itemType)) throw new Failure("unsupported_record");
+  return {
+    item_key: k,
+    metadata: {
+      ...bibliographicData(data),
+      ...(data.tags ? { tags: data.tags } : {}),
+    },
+  };
 }

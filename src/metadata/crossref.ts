@@ -1,7 +1,8 @@
 import { z } from "zod";
-import { Failure, decode } from "../response.ts";
-import type { ItemData } from "../zotero/schemas.ts";
-import type { ID } from "./identifiers.ts";
+import { decode } from "../response.ts";
+import { Failure } from "../errors.ts";
+import type { BibliographicRecord } from "../bibliography/model.ts";
+import type { ID } from "../bibliography/identifiers.ts";
 import { clean, fetchMetadata } from "./provider.ts";
 
 const optionalText = z.string().optional();
@@ -35,7 +36,7 @@ const crossref = z.object({
 export async function fromCrossref(
   id: Extract<ID, { kind: "doi" }>,
   send: typeof fetch,
-): Promise<ItemData> {
+): Promise<BibliographicRecord> {
   const r = await fetchMetadata(
     "https://api.crossref.org/works/" + encodeURIComponent(id.value),
     send,
