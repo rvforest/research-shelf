@@ -129,7 +129,7 @@ for (const [method, params] of [
   else if (method === "tools/list")
     assert.deepEqual(
       result.tools.map((t) => t.name),
-      ["search", "list_collections", "list_tags", "get", "add"],
+      ["search", "list_collections", "list_tags", "get", "add", "organize"],
     );
   else {
     assert.equal(result.structuredContent.source, "synthetic_fixture");
@@ -334,3 +334,85 @@ assert.deepEqual(groupRequests, [
   "/groups/19/tags",
   "/keys/current",
 ]);
+
+const organizeCalls = [];
+let organization = {
+  itemType: "book",
+  title: "Example",
+  tags: [{ tag: "Imported", type: 1 }],
+  collections: [],
+};
+globalThis.fetch = async (url, init) => {
+  const path = new URL(url).pathname;
+  organizeCalls.push(init.method + " " + path);
+  if (path === "/keys/current")
+    return Response.json({
+      userID: 7,
+      access: { user: [], groups: { 19: { library: true, write: true } } },
+    });
+  if (path === "/groups/19/collections/COLL2345")
+    return Response.json({
+      key: "COLL2345",
+      data: { name: "Sample", parentCollection: false },
+    });
+  assert.equal(path, "/groups/19/items/TEST2345");
+  if (init.method === "PATCH") {
+    assert.equal(
+      new Headers(init.headers).get("If-Unmodified-Since-Version"),
+      "22",
+    );
+    const patch = JSON.parse(init.body);
+    assert.deepEqual(patch, {
+      collections: ["COLL2345"],
+      tags: [{ tag: "Imported", type: 1 }, { tag: "reviewed" }],
+    });
+    organization = { ...organization, ...patch };
+    return new Response(null, { status: 204 });
+  }
+  assert.equal(init.method, "GET");
+  return Response.json({ key: "TEST2345", version: 22, data: organization });
+};
+const organizeTool = {
+  name: "organize",
+  arguments: {
+    item_key: "TEST2345",
+    add_tags: ["reviewed"],
+    add_collections: ["COLL2345"],
+  },
+};
+const organizeEnv = { ZOTERO_API_KEY: "mock", ZOTERO_GROUP_ID: "19" };
+const { result: organizeTools } = await rpc("tools/list", {}, organizeEnv);
+const organizeSpec = organizeTools.tools.find((t) => t.name === "organize");
+assert.equal(organizeSpec.annotations.readOnlyHint, false);
+assert.equal(organizeSpec.annotations.idempotentHint, true);
+assert.deepEqual(organizeCalls, []);
+const { result: badOrganize, error: organizeError } = await rpc(
+  "tools/call",
+  {
+    name: "organize",
+    arguments: {
+      item_key: "TEST2345",
+      add_tags: ["same"],
+      remove_tags: ["same"],
+    },
+  },
+  organizeEnv,
+);
+assert.ok(organizeError?.code === -32602 || badOrganize?.isError);
+assert.deepEqual(organizeCalls, []);
+const { result: deniedOrganize } = await rpc("tools/call", organizeTool);
+assert.equal(deniedOrganize.structuredContent.error, "write_scope_required");
+assert.deepEqual(organizeCalls, []);
+for (const status of ["updated", "unchanged"]) {
+  const { result } = await rpc("tools/call", organizeTool, organizeEnv);
+  assert.deepEqual(result.structuredContent, {
+    source: "zotero",
+    can_add: true,
+    status,
+    item_key: "TEST2345",
+    collections: ["COLL2345"],
+    tags: ["Imported", "reviewed"],
+  });
+}
+assert.equal(organizeCalls.filter((c) => c.startsWith("PATCH ")).length, 1);
+assert.equal(organization.title, "Example");

@@ -7,6 +7,8 @@ export type ErrorCode =
   | "metadata_failure"
   | "metadata_not_found"
   | "write_unknown_recheck"
+  | "organization_readback_failed"
+  | "invalid_collection"
   | "item_rejected"
   | "write_scope_required"
   | "invalid_page"

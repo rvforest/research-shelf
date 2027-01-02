@@ -8,8 +8,11 @@ import {
   item,
   tag,
   collection,
+  organizationItem,
+  organizationPatch,
+  itemVersion,
 } from "./schemas.ts";
-import { key } from "../bibliography/model.ts";
+import { isBibliographic, key } from "../bibliography/model.ts";
 import type { Library, Pagination } from "../operations/library.ts";
 import { z } from "zod";
 
@@ -28,7 +31,9 @@ function libraryError(status: number): ErrorCode {
       return "library_failure";
   }
 }
-type CreateRequest = { data: object; version: string };
+type WriteRequest =
+  | { method: "POST"; data: [object]; version: string }
+  | { method: "PATCH"; data: object; version: string };
 const groupGrants = z.record(z.string(), z.unknown());
 /** Resolve one library from deployment configuration and scoped key grants. */
 export async function client(
@@ -42,13 +47,13 @@ export async function client(
   )
     throw new Failure("invalid_group_id");
   let until = 0;
-  async function call(path: string, write?: CreateRequest) {
+  async function call(path: string, write?: WriteRequest) {
     if (Date.now() < until)
       throw new Failure("rate_limited", Math.ceil((until - Date.now()) / 1000));
     const r = await send("https://api.zotero.org" + path, {
       redirect: "error",
       signal: AbortSignal.timeout(12000),
-      method: write ? "POST" : "GET",
+      method: write?.method ?? "GET",
       headers: {
         "Zotero-API-Key": token,
         "Zotero-API-Version": "3",
@@ -59,7 +64,7 @@ export async function client(
             }
           : {}),
       },
-      body: write ? JSON.stringify([write.data]) : undefined,
+      body: write ? JSON.stringify(write.data) : undefined,
     });
     const retry = r.headers.get("Retry-After") || "0";
     const delay = Math.max(
@@ -120,6 +125,44 @@ export async function client(
       if (row.key !== k) throw new Failure("invalid_item");
       return row;
     },
+    async readOrganization(k) {
+      const row = await decode(
+        await call(base + "/items/" + key.parse(k)),
+        organizationItem,
+        "invalid_item",
+      );
+      if (row.key !== k) throw new Failure("invalid_item");
+      const { itemType, parentItem, deleted, collections, tags } = row.data;
+      if (!isBibliographic(itemType) || parentItem || deleted)
+        throw new Failure("unsupported_record");
+      if (!collections || !tags) throw new Failure("invalid_item");
+      return { version: row.version, collections, tags };
+    },
+    async checkCollection(k) {
+      const row = await decode(
+        await call(base + "/collections/" + key.parse(k)),
+        collection,
+        "invalid_collection",
+      );
+      if (row.key !== k) throw new Failure("invalid_collection");
+    },
+    async patchOrganization(k, patch, version) {
+      if (!canAdd) throw new Failure("write_scope_required");
+      const path = base + "/items/" + key.parse(k);
+      const data = organizationPatch.parse(patch);
+      const expected = String(itemVersion.parse(version));
+      try {
+        const response = await call(path, {
+          method: "PATCH",
+          data,
+          version: expected,
+        });
+        if (response.status !== 204) throw new Failure("write_unknown_recheck");
+      } catch (error) {
+        if (error instanceof Failure) throw error;
+        throw new Failure("write_unknown_recheck");
+      }
+    },
     async listCollections(args) {
       const { rows, total } = await page("/collections", args, collection);
       return {
@@ -171,7 +214,11 @@ export async function client(
         collections: collection ? [collection] : [],
       };
       try {
-        const response = await call(base + "/items", { data, version });
+        const response = await call(base + "/items", {
+          method: "POST",
+          data: [data],
+          version,
+        });
         const reply = await decode(
           response,
           writeReply,

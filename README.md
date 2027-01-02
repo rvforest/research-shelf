@@ -25,6 +25,7 @@ That workflow shaped the design for a private, single-user deployment.
 | `search` | Optional `query`, `mode`, `collection`, `tags`, `limit`, `offset` | `items` array of top-level bibliographic summaries |
 | `get` | `item_key` from a search result | Bibliographic metadata including abstract, identifiers and tags when available |
 | `add` | Exactly one of `identifier` or `record`, optional `collection` and `tags` | Creation or duplicate status, item key, title, Zotero link and metadata warnings |
+| `organize` | `item_key`, optional `add_collections`, `remove_collections`, `add_tags` and `remove_tags` | `updated` or `unchanged`, item key, collection keys and tag names |
 
 ### Browsing the library
 
@@ -68,6 +69,31 @@ hyphen literally. Research Shelf escapes it for [Zotero’s search syntax](https
 Names containing `||`, beginning with `\-`, or containing control characters
 or surrounding whitespace are rejected to avoid changing filter meaning.
 These limits apply to search filters. Listing tags can still return those names.
+
+### Organizing an item
+
+Use `organize` to add or remove collection memberships or tags on one
+existing top-level bibliographic item. Use keys from `list_collections` and
+whole tag names of up to 255 characters. Matching is case-sensitive. Supply
+at least one change, and put each name or key on only one side of the request.
+Omitted memberships and bibliographic fields stay as they are.
+
+```json
+{
+  "item_key": "TEST2345",
+  "add_collections": ["COLL2345"],
+  "add_tags": ["reviewed"],
+  "remove_tags": ["to-read"]
+}
+```
+
+If the item already has the requested memberships, the tool returns
+`unchanged` without a write. A successful update returns the collections
+and tags read back from Zotero. A conflict (`library_changed`) or an
+uncertain write (`write_unknown_recheck`) requires checking the current
+item before trying again. With `organization_readback_failed`, Zotero
+confirmed the write and the post-write read failed. Read again to check
+membership.
 
 ### Saving papers
 
@@ -160,7 +186,7 @@ The checks verify formatting, run unit tests, type-check the Worker and tests, b
 
 The host must authenticate every request to the MCP endpoint before it reaches the server. Keep the deployment accessible only to its owner: anyone granted tool access could use the same Zotero key. The Worker has no separate login or per-user library isolation. In the included Worker, the endpoint is `POST /mcp`; another host may choose a different route.
 
-Store `ZOTERO_API_KEY` in managed secrets, never in source or deployment manifests. Use a dedicated key with personal library read access; grant write access only if imports are needed. The tool surface excludes updates and deletes, but a write-enabled key has broader permissions than the tools expose. Revoke the key if compromised.
+Store `ZOTERO_API_KEY` in managed secrets, never in source or deployment manifests. Use a dedicated key with personal library read access; grant write access if you need imports or organization. A write-enabled key has broader permissions than the tools expose. Revoke the key if compromised.
 
 ### Targeting a group library
 

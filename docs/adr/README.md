@@ -16,3 +16,4 @@ These records explain the choices behind Research Shelf. See the
 | 0009 | [Browse collections and tags through Zotero](0009-library-browsing.md) | Proposed |
 | 0010 | [Target one Zotero library per deployment](0010-one-library-per-deployment.md) | Accepted |
 | 0011 | [Use typed library and resolver interfaces](0011-typed-library.md) | Accepted |
+| 0012 | [Apply item membership changes as one conditional update](0012-conditional-organization.md) | Accepted |

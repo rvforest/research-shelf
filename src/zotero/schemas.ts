@@ -46,6 +46,30 @@ const data = z.object({
 
 export const item = z.object({ key, data });
 const name = z.string().regex(/\S/);
+const itemTag = z.looseObject({
+  tag: name,
+  type: z.union([z.literal(0), z.literal(1)]).optional(),
+});
+const collections = z.array(key);
+const tags = z.array(itemTag);
+export const itemVersion = z.number().int().positive();
+export const organizationItem = z.object({
+  key,
+  version: itemVersion,
+  data: z.object({
+    itemType: z.string().min(1),
+    parentItem: key.optional(),
+    deleted: z.union([z.literal(0), z.literal(1), z.boolean()]).optional(),
+    collections: collections.optional(),
+    tags: tags.optional(),
+  }),
+});
+export const organizationPatch = z
+  .strictObject({
+    collections: collections.optional(),
+    tags: tags.optional(),
+  })
+  .refine((v) => v.collections !== undefined || v.tags !== undefined);
 export const collection = z.object({
   key,
   data: z.object({ name, parentCollection: z.union([key, z.literal(false)]) }),
