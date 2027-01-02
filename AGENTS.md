@@ -50,9 +50,10 @@ Keep changes focused and preserve unrelated work.
 - Keep search paginated. An exact duplicate must leave the original record,
   tags and collections untouched. Preserve arXiv revisions and report conflicts.
   Stop if the duplicate check is incomplete.
-- Check write scope, library version and per-item results. Never blindly retry
-  a write with an uncertain outcome. Keep updates and deletes outside the
-  current tool surface.
+- Check write scope, the relevant version and write results. Never blindly retry
+  a write with an uncertain outcome. Limit updates to collection and tag
+  membership on one item. Keep bibliographic edits and deletes outside the tool
+  surface.
 
 ## Checks and delivery
 

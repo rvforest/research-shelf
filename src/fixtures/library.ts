@@ -13,6 +13,15 @@ export const fixture: Library = {
     if (key !== row.key) throw new Failure("not_found");
     return row;
   },
+  async readOrganization() {
+    throw new Failure("write_scope_required");
+  },
+  async checkCollection(key) {
+    if (!collections.some((c) => c.key === key)) throw new Failure("not_found");
+  },
+  async patchOrganization() {
+    throw new Failure("write_scope_required");
+  },
   async listCollections(args) {
     return page(collections, args);
   },
