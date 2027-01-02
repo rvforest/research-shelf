@@ -14,3 +14,4 @@ These records explain the choices behind Research Shelf. See the
 | 0007 | [Separate hosting, MCP and library operations](0007-source-boundaries.md) | Accepted |
 | 0008 | [Accept explicit bibliographic records in add](0008-explicit-records.md) | Proposed |
 | 0009 | [Browse collections and tags through Zotero](0009-library-browsing.md) | Proposed |
+| 0010 | [Target one Zotero library per deployment](0010-one-library-per-deployment.md) | Proposed |
