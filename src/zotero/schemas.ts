@@ -57,6 +57,7 @@ export async function decodePage<T>(
   start: number,
   limit: number,
   schema: z.ZodType<T>,
+  { allowUndercount = false } = {},
 ): Promise<Page<T>> {
   const count = response.headers.get("Total-Results");
   if (!count || !/^\d+$/.test(count) || !Number.isSafeInteger(Number(count)))
@@ -67,7 +68,7 @@ export async function decodePage<T>(
     z.array(schema).max(limit),
     "invalid_page",
   );
-  if (rows.length > Math.max(0, total - start))
+  if (!allowUndercount && rows.length > Math.max(0, total - start))
     throw new Failure("invalid_page");
   return { rows, total };
 }

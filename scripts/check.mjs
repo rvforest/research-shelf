@@ -26,6 +26,26 @@ globalThis.fetch = async (url, init) => {
       },
     });
   }
+  if (url.startsWith("https://api.zotero.org/users/7/tags?")) {
+    const params = new URL(url).searchParams;
+    assert.equal(init.method, "GET");
+    assert.equal(params.get("limit"), "5");
+    return Response.json(
+      [
+        {
+          tag: "sample-tag",
+          links: {
+            self: {
+              href: "https://example.org/tags/sample-tag",
+              type: "application/json",
+            },
+          },
+          meta: { type: 0, numItems: 1 },
+        },
+      ],
+      { headers: { "Total-Results": "0" } },
+    );
+  }
   if (url.startsWith("https://api.zotero.org/users/7/items/top?"))
     return Response.json(rows, {
       headers: {
@@ -168,6 +188,19 @@ assert.match(JSON.stringify(invalid), /Whole-name tag filters/);
 const missing = await browse("search", { collection: "NONE2345" });
 assert.equal(missing.result.isError, true);
 assert.equal(missing.result.structuredContent.error, "zotero_404");
+
+const { result: undercount } = await rpc(
+  "tools/call",
+  { name: "list_tags", arguments: { limit: 5 } },
+  { ZOTERO_API_KEY: "mock" },
+);
+assert.deepEqual(undercount.structuredContent, {
+  source: "zotero",
+  can_add: true,
+  tags: ["sample-tag"],
+  total: 1,
+  next_offset: null,
+});
 
 const schema = tools.find((t) => t.name === "add").inputSchema;
 assert.ok(schema.properties.record && schema.properties.identifier);
